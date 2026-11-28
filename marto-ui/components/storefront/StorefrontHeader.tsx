@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -14,6 +15,7 @@ import {
   Package,
   LayoutDashboard,
   ChevronDown,
+  MapPin,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { useCart } from "@/providers/CartContext";
@@ -24,8 +26,9 @@ import {
   safeGetStorage,
   safeSetStorage,
 } from "@/lib/storage";
+
+// Added from CODE B
 import { useMyProfile } from "@/hooks/queries/useMarketplaceQueries";
-import Image from "next/image";
 
 export function StorefrontHeader() {
   const router = useRouter();
@@ -48,14 +51,12 @@ export function StorefrontHeader() {
         el?.focus();
       }
     };
-
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-
     const q = searchTerm.trim();
 
     if (!q) {
@@ -87,30 +88,23 @@ export function StorefrontHeader() {
   return (
     <header className="sticky top-0 z-40 glass-header border-b border-border-slate">
       <div className="marto-container h-16 flex items-center justify-between gap-4">
+
         {/* Left: Brand & Nav Links */}
         <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center shrink-0">
-            <Image
-              src="/assets/images/Logo.png"
-              alt="Marto Marketplace"
-              width={160}
-              height={50}
-              priority
-              className="object-contain"
-            />
+          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-primary-container text-on-primary font-display font-bold text-lg flex items-center justify-center shadow-[var(--shadow-level-1)]">
+              M
+            </span>
+            <span className="font-display font-bold text-xl tracking-tight text-on-surface">
+              Marto
+            </span>
           </Link>
 
           <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-on-surface-variant">
-            <Link
-              href="/products"
-              className="hover:text-primary transition-colors"
-            >
+            <Link href="/products" className="hover:text-primary transition-colors">
               Browse
             </Link>
-            <Link
-              href="/shops"
-              className="hover:text-primary transition-colors"
-            >
+            <Link href="/shops" className="hover:text-primary transition-colors">
               Shops
             </Link>
             <Link
@@ -123,7 +117,7 @@ export function StorefrontHeader() {
           </nav>
         </div>
 
-        {/* Center: Search Bar */}
+        {/* Center: Pill Search Bar */}
         <form
           onSubmit={handleSearchSubmit}
           className="hidden md:flex flex-1 max-w-md relative"
@@ -145,7 +139,8 @@ export function StorefrontHeader() {
 
         {/* Right: Cart & Auth */}
         <div className="flex items-center gap-2.5">
-          {/* Cart */}
+
+          {/* Cart Button */}
           <button
             type="button"
             onClick={openDrawer}
@@ -170,6 +165,7 @@ export function StorefrontHeader() {
                 onClick={() => setAccountMenuOpen((o) => !o)}
                 className="h-10 px-3.5 rounded-full border border-border-slate bg-surface-card hover:bg-surface-container-low flex items-center gap-2 text-sm font-semibold text-on-surface transition-colors cursor-pointer"
               >
+
                 {/* Backend Profile Picture */}
                 <span className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold overflow-hidden relative shrink-0">
                   {profile?.profile_pic ? (
@@ -181,7 +177,9 @@ export function StorefrontHeader() {
                       sizes="24px"
                     />
                   ) : (
-                    <span>{user.name?.charAt(0).toUpperCase() || "U"}</span>
+                    <span>
+                      {user.name?.charAt(0).toUpperCase() || "U"}
+                    </span>
                   )}
                 </span>
 
@@ -227,6 +225,15 @@ export function StorefrontHeader() {
                         >
                           <User className="w-4 h-4 text-primary" />
                           <span>Profile &amp; Security</span>
+                        </Link>
+
+                        <Link
+                          href="/account/addresses"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-sm text-on-surface hover:bg-surface-page"
+                        >
+                          <MapPin className="w-4 h-4 text-text-muted" />
+                          <span>Saved Addresses</span>
                         </Link>
 
                         <Link

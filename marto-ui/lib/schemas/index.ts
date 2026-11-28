@@ -197,4 +197,35 @@ export const changePasswordSchema = z
   .refine((data) => data.current_password !== data.new_password, {
     path: ["new_password"],
     message: "New password must be different from your current password.",
+  });
+
+export const addressFormSchema = z.object({
+  full_name: z
+    .string()
+    .trim()
+    .min(2, "Recipient full name must be at least 2 characters.")
+    .max(150, "Recipient full name must be 150 characters or fewer."),
+  phone: z
+    .string()
+    .trim()
+    .min(7, "Enter a valid phone number.")
+    .max(30, "Phone number must be 30 characters or fewer.")
+    .regex(/^\+?[0-9\-\s()]{7,30}$/, "Enter a valid phone number."),
+  address_line: z
+    .string()
+    .trim()
+    .min(5, "Enter a complete street address.")
+    .max(300, "Address line must be 300 characters or fewer."),
+  city: z
+    .string()
+    .trim()
+    .min(2, "City is required.")
+    .max(100, "City must be 100 characters or fewer."),
+  postal_code: z
+    .string()
+    .trim()
+    .max(20, "Postal code must be 20 characters or fewer.")
+    .optional()
+    .or(z.literal("")),
+  is_default: z.boolean(),
 });

@@ -1,18 +1,21 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { Store, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { Store, ShieldCheck, ArrowLeft, MapPin } from 'lucide-react';
 import { RoleGuard } from '@/components/auth/RoleGuard';
 import { StorefrontShell } from '@/components/storefront/StorefrontShell';
+import { CustomerAddressBook } from '@/components/account/CustomerAddressBook';
 import { FeatureUnavailable } from '@/components/ui/FeatureUnavailable';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useCart } from '@/providers/CartContext';
 import { formatPKR } from '@/lib/format';
+import { Address } from '@/types';
 
 export default function ProtectedCheckoutPage() {
   const { items, activeShop, subtotal } = useCart();
+  const [selectedAddress, setSelectedAddress] = useState<Address | null>(null);
 
   return (
     <RoleGuard allowedRoles={['CUSTOMER']} loginPath="/customer/login">
@@ -52,10 +55,19 @@ export default function ProtectedCheckoutPage() {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <div className="lg:col-span-7 space-y-6">
+                <div className="rounded-2xl border border-border-slate bg-surface-card p-6 shadow-[var(--shadow-level-1)]">
+                  <CustomerAddressBook
+                    selectable
+                    selectedAddressId={selectedAddress?.id || null}
+                    onSelectAddress={setSelectedAddress}
+                  />
+                </div>
+
                 <FeatureUnavailable
-                  title="Shipping Address & Checkout Order API Pending"
-                  description="Address book selection, live delivery fee calculation, platform fee settings, and order creation go live automatically once the backend publishes the Orders & Addresses endpoints."
-                  endpointHint="POST /api/v1/orders · GET /api/v1/addresses"
+                  compact
+                  title="Order Placement & Fee Calculation Pending"
+                  description="Live delivery fee calculation, platform fee settings, and order submission go live automatically once the backend publishes the Orders endpoint."
+                  endpointHint="POST /api/v1/orders"
                 />
               </div>
 
@@ -72,6 +84,21 @@ export default function ProtectedCheckoutPage() {
                       {activeShop.city && (
                         <p className="text-text-muted">Dispatches from {activeShop.city}</p>
                       )}
+                    </div>
+                  </div>
+                )}
+
+                {selectedAddress && (
+                  <div className="rounded-xl border border-border-slate bg-surface-page p-3 flex items-start gap-2.5 text-xs">
+                    <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-on-surface">
+                        Delivering to {selectedAddress.full_name}
+                      </p>
+                      <p className="text-text-muted truncate">
+                        {selectedAddress.address_line}, {selectedAddress.city}
+                        {selectedAddress.postal_code ? ` (${selectedAddress.postal_code})` : ''}
+                      </p>
                     </div>
                   </div>
                 )}

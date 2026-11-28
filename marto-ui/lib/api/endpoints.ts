@@ -132,6 +132,44 @@ export const ENDPOINTS = {
     description: "Upload profile picture for authenticated Customer or Seller",
   },
 
+  // Customer Addresses
+  CUSTOMER_ADDRESSES: {
+    method: "GET",
+    path: "/addresses",
+    available: true,
+    description: "Retrieve all saved addresses for the authenticated customer",
+  },
+  CUSTOMER_ADDRESS_CREATE: {
+    method: "POST",
+    path: "/addresses",
+    available: true,
+    description: "Create a new saved address for the authenticated customer",
+  },
+  CUSTOMER_ADDRESS_DETAIL: {
+    method: "GET",
+    path: "/addresses/:id",
+    available: true,
+    description: "Get a specific saved address by ID",
+  },
+  CUSTOMER_ADDRESS_UPDATE: {
+    method: "PATCH",
+    path: "/addresses/:id",
+    available: true,
+    description: "Update an existing saved address",
+  },
+  CUSTOMER_ADDRESS_DELETE: {
+    method: "DELETE",
+    path: "/addresses/:id",
+    available: true,
+    description: "Delete an existing saved address",
+  },
+  CUSTOMER_ADDRESS_SET_DEFAULT: {
+    method: "PATCH",
+    path: "/addresses/:id/default",
+    available: true,
+    description: "Mark a saved address as the customer default address",
+  },
+
   // Sellers
   SELLER_APPLICATION_STATUS: {
     method: "POST",
@@ -419,12 +457,12 @@ export const ENDPOINTS = {
     available: false,
     description: "Public shop storefront profile & delivery rules",
   },
-  CUSTOMER_ADDRESSES: {
-    method: "GET",
-    path: "/addresses",
-    available: false,
-    description: "Customer saved delivery addresses CRUD",
-  },
+  // CUSTOMER_ADDRESSES: {
+  //   method: "GET",
+  //   path: "/addresses",
+  //   available: false,
+  //   description: "Customer saved delivery addresses CRUD",
+  // },
   ORDERS_CHECKOUT: {
     method: "POST",
     path: "/orders",

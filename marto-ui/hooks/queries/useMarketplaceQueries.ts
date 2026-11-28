@@ -11,6 +11,7 @@ import { authService } from "@/services/auth.service";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import {
   ChangePasswordDto,
+  CreateAddressDto,
   CreateCategoryDto,
   CreateProductDto,
   CreateShopCategoryDto,
@@ -18,17 +19,22 @@ import {
   ProductStatus,
   RequestEmailChangeDto,
   ShopStatus,
+  UpdateAddressDto,
   UpdateCategoryDto,
   UpdateProductDto,
   UpdateProfileDto,
   UpdateShopDto,
   VerifyEmailChangeDto,
 } from "@/types";
+import { addressService } from "@/services/address.service";
 
 export const queryKeys = {
   publicProducts: (filters?: ProductFilterParams) =>
     ["publicProducts", filters] as const,
   publicProduct: (id: string) => ["publicProduct", id] as const,
+  // Customer address query keys
+  customerAddresses: ["customerAddresses"] as const,
+  customerAddressDetail: (id: string) => ["customerAddressDetail", id] as const,
   publicCategories: ["publicCategories"] as const,
   publicCategoryTree: ["publicCategoryTree"] as const,
   publicShopCollections: (shopId: string) =>
@@ -113,6 +119,53 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: (dto: ChangePasswordDto) => authService.changePassword(dto),
   });
+}
+
+// Customer Addresses Queries & Mutations
+export function useCustomerAddresses(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.customerAddresses,
+    queryFn: () => addressService.getAddresses(),
+    enabled,
+  });
+}
+
+export function useCustomerAddress(id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.customerAddressDetail(id || ""),
+    queryFn: () => addressService.getAddressById(id!),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+export function useAddressMutations() {
+  const qc = useQueryClient();
+  const invalidate = (id?: string) => {
+    qc.invalidateQueries({ queryKey: queryKeys.customerAddresses });
+    if (id) {
+      qc.invalidateQueries({ queryKey: queryKeys.customerAddressDetail(id) });
+    }
+  };
+
+  return {
+    createAddress: useMutation({
+      mutationFn: (dto: CreateAddressDto) => addressService.createAddress(dto),
+      onSuccess: () => invalidate(),
+    }),
+    updateAddress: useMutation({
+      mutationFn: ({ id, dto }: { id: string; dto: UpdateAddressDto }) =>
+        addressService.updateAddress(id, dto),
+      onSuccess: (_, vars) => invalidate(vars.id),
+    }),
+    deleteAddress: useMutation({
+      mutationFn: (id: string) => addressService.deleteAddress(id),
+      onSuccess: (_, id) => invalidate(id),
+    }),
+    setDefaultAddress: useMutation({
+      mutationFn: (id: string) => addressService.setDefaultAddress(id),
+      onSuccess: (_, id) => invalidate(id),
+    }),
+  };
 }
 
 // Public Storefront Queries

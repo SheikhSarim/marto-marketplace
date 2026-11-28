@@ -94,15 +94,26 @@ export interface ChangePasswordDto {
 
 export interface Address {
   id: string;
-  userId: string;
-  fullName: string;
+  full_name: string;
   phone: string;
-  street: string;
-  area: string;
+  address_line: string;
   city: string;
-  postalCode: string;
-  isDefault: boolean;
+  postal_code?: string | null;
+  is_default: boolean;
+  created_at?: string;
+  updated_at?: string;
 }
+
+export interface CreateAddressDto {
+  full_name: string;
+  phone: string;
+  address_line: string;
+  city: string;
+  postal_code?: string;
+  is_default?: boolean;
+}
+
+export type UpdateAddressDto = Partial<CreateAddressDto>;
 
 export interface OpeningHourDay {
   open: string;
