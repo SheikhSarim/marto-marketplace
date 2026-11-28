@@ -70,16 +70,54 @@ export class AddressesController {
   }
 
   @Get()
+  @ApiResponse({
+    status: 200,
+    description: 'Saved addresses retrieved successfully.',
+    content: {
+      'application/json': {
+        example: {
+          id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+          addresses: [
+            {
+              id: 'UUID',
+              full_name: 'John Doe',
+              phone: '+923001234567',
+              address_line: 'House 123, Street 5, DHA Phase 6',
+              city: 'Karachi',
+              postal_code: '75500',
+              is_default: true,
+            },
+            {
+              id: 'UUID',
+              full_name: 'John Doe',
+              phone: '+923001234567',
+              address_line: 'Flat 302, Block 7, Clifton',
+              city: 'Karachi',
+              postal_code: '75600',
+              is_default: false,
+            },
+          ],
+        },
+      },
+    },
+  })
   @ApiOperation({
     summary: 'Get all saved addresses',
-    description: 'Retrieves all saved addresses belonging to the authenticated customer.',
+    description:
+      'Retrieves all saved addresses belonging to the authenticated customer.',
   })
   @ApiResponse({
     status: 200,
     description: 'Saved addresses retrieved successfully.',
   })
-  @ApiResponse({ status: 401, description: 'Unauthorized - Invalid or missing token.' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Customer access only.' })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - Invalid or missing token.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Customer access only.',
+  })
   findAll(@Req() req: AuthenticatedRequest) {
     return this.execute('Get saved addresses', req.user.id, () =>
       this.addressesService.findAll(req.user.id),
@@ -89,7 +127,8 @@ export class AddressesController {
   @Get(':id')
   @ApiOperation({
     summary: 'Get a saved address by ID',
-    description: 'Retrieves a specific address belonging to the authenticated customer.',
+    description:
+      'Retrieves a specific address belonging to the authenticated customer.',
   })
   @ApiParam({
     name: 'id',
@@ -120,10 +159,7 @@ export class AddressesController {
   @ApiResponse({ status: 201, description: 'Address created successfully.' })
   @ApiResponse({ status: 400, description: 'Invalid address data.' })
   @ApiResponse({ status: 401, description: 'Unauthorized.' })
-  create(
-    @Req() req: AuthenticatedRequest,
-    @Body() dto: CreateAddressDto,
-  ) {
+  create(@Req() req: AuthenticatedRequest, @Body() dto: CreateAddressDto) {
     return this.execute('Create address', req.user.id, () =>
       this.addressesService.create(req.user.id, dto),
     );
@@ -132,7 +168,8 @@ export class AddressesController {
   @Patch(':id')
   @ApiOperation({
     summary: 'Update a saved address',
-    description: 'Updates an existing address belonging to the authenticated customer.',
+    description:
+      'Updates an existing address belonging to the authenticated customer.',
   })
   @ApiParam({
     name: 'id',
@@ -143,7 +180,10 @@ export class AddressesController {
   })
   @ApiBody({ type: UpdateAddressDto })
   @ApiResponse({ status: 200, description: 'Address updated successfully.' })
-  @ApiResponse({ status: 400, description: 'Invalid address UUID or request data.' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid address UUID or request data.',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized.' })
   @ApiResponse({ status: 404, description: 'Address not found.' })
   update(
@@ -159,7 +199,8 @@ export class AddressesController {
   @Delete(':id')
   @ApiOperation({
     summary: 'Delete a saved address',
-    description: 'Deletes an existing address belonging to the authenticated customer.',
+    description:
+      'Deletes an existing address belonging to the authenticated customer.',
   })
   @ApiParam({
     name: 'id',
@@ -184,7 +225,8 @@ export class AddressesController {
   @Patch(':id/default')
   @ApiOperation({
     summary: 'Set an address as default',
-    description: 'Marks the selected address as the default address for the authenticated customer.',
+    description:
+      'Marks the selected address as the default address for the authenticated customer.',
   })
   @ApiParam({
     name: 'id',
@@ -193,7 +235,10 @@ export class AddressesController {
     format: 'uuid',
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
-  @ApiResponse({ status: 200, description: 'Default address updated successfully.' })
+  @ApiResponse({
+    status: 200,
+    description: 'Default address updated successfully.',
+  })
   @ApiResponse({ status: 400, description: 'Invalid address UUID.' })
   @ApiResponse({ status: 401, description: 'Unauthorized.' })
   @ApiResponse({ status: 404, description: 'Address not found.' })
