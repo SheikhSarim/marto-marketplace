@@ -1,15 +1,16 @@
-
 import {
   Column,
   CreateDateColumn,
   Entity,
   JoinColumn,
   OneToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
 import { User } from '../../users/entities/user.entity';
+import { Address } from '../../addresses/entities/address.entity';
 
 @Entity({ name: 'customers' })
 export class Customer {
@@ -32,7 +33,6 @@ export class Customer {
   })
   full_name!: string;
 
-
   @Column({
     type: 'varchar',
     length: 30,
@@ -40,6 +40,8 @@ export class Customer {
   })
   phone?: string | null;
 
+  @OneToMany(() => Address, (address) => address.customer)
+  addresses!: Address[];
 
   @CreateDateColumn({ type: 'timestamptz' })
   created_at!: Date;
