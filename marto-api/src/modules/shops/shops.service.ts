@@ -24,6 +24,7 @@ import { DisabledBy } from 'src/common/enums/disable-by.enum';
 import { UpdateShopStatusDto } from './dto/update-shop-status.dto';
 import { ShopCategory } from '../shop-categories/entities/shop-category.entity';
 import { ShopCategoryStatus } from 'src/common/enums/shop-category-status.enum';
+import { SellerStatus } from 'src/common/enums/seller-status.enum';
 
 @Injectable()
 export class ShopsService {
@@ -36,7 +37,33 @@ export class ShopsService {
 
     private readonly cloudinaryUploadService: CloudinaryUploadService,
   ) {}
+  private assertSellerApproved(shop: Shop): void {
+    const seller = shop.seller;
 
+    if (seller.status === SellerStatus.DISABLED) {
+      throw new ForbiddenException(
+        'Your seller account has been disabled by the admin. You cannot update your shop until your account is reactivated. Please contact support for assistance.',
+      );
+    }
+
+    if (seller.status === SellerStatus.REMOVED) {
+      throw new ForbiddenException(
+        'Your seller account has been permanently removed. You are no longer allowed to update your shop.',
+      );
+    }
+
+    if (seller.status === SellerStatus.REJECTED) {
+      throw new ForbiddenException(
+        'Your seller application has been rejected. You cannot update your shop.',
+      );
+    }
+
+    if (seller.status !== SellerStatus.APPROVED || !seller.approved) {
+      throw new ForbiddenException(
+        'Your seller application is awaiting admin approval. You cannot update your shop until it is approved.',
+      );
+    }
+  }
   async getMyShop(userId: string) {
     if (!userId) {
       throw new UnauthorizedException('Authenticated user ID is missing.');
@@ -77,12 +104,15 @@ export class ShopsService {
       },
       relations: {
         shopCategory: true,
+        seller: true,
       },
     });
 
     if (!shop) {
       throw new NotFoundException('Shop not found.');
     }
+
+    this.assertSellerApproved(shop);
 
     // Update marketplace-level ShopCategory when a new ID is provided.
     if (dto.shop_category_id !== undefined && dto.shop_category_id !== null) {
@@ -254,12 +284,15 @@ export class ShopsService {
           },
         },
       },
+      relations: {
+        seller: true,
+      },
     });
 
     if (!shop) {
       throw new NotFoundException('Shop not found.');
     }
-
+    this.assertSellerApproved(shop);
     // Seller wants to deactivate the shop.
     if (dto.status === ShopStatus.INACTIVE) {
       if (shop.status !== ShopStatus.ACTIVE) {
