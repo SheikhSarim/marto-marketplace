@@ -51,11 +51,29 @@ export class SellerLoginProvider {
       throw new ForbiddenException('Your seller account is not active.');
     }
 
-    if (
-      !user.seller ||
-      user.seller.status !== SellerStatus.APPROVED ||
-      !user.seller.approved
-    ) {
+    if (!user.seller) {
+      throw new ForbiddenException('Seller application not found.');
+    }
+
+    if (user.seller.status === SellerStatus.DISABLED) {
+      throw new ForbiddenException(
+        'Your seller account has been disabled by the admin. Please contact support for assistance.',
+      );
+    }
+
+    if (user.seller.status === SellerStatus.REMOVED) {
+      throw new ForbiddenException(
+        'Your seller account has been permanently removed. Please contact support for assistance.',
+      );
+    }
+
+    if (user.seller.status === SellerStatus.REJECTED) {
+      throw new ForbiddenException(
+        'Your seller application has been rejected.',
+      );
+    }
+
+    if (user.seller.status !== SellerStatus.APPROVED || !user.seller.approved) {
       throw new ForbiddenException(
         'Your seller application is awaiting admin approval.',
       );
