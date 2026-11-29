@@ -84,7 +84,31 @@ export class CategoriesService {
       slug = `${baseSlug}-${suffix++}`;
     }
   }
+  private assertSellerApproved(seller: Seller): void {
+    if (seller.status === SellerStatus.DISABLED) {
+      throw new ForbiddenException(
+        'Your seller account has been disabled by the admin. You cannot manage shop categories until your account is reactivated. Please contact support.',
+      );
+    }
 
+    if (seller.status === SellerStatus.REMOVED) {
+      throw new ForbiddenException(
+        'Your seller account has been permanently removed. You cannot manage shop categories.',
+      );
+    }
+
+    if (seller.status === SellerStatus.REJECTED) {
+      throw new ForbiddenException(
+        'Your seller application has been rejected. You cannot manage shop categories.',
+      );
+    }
+
+    if (seller.status !== SellerStatus.APPROVED || seller.approved !== true) {
+      throw new ForbiddenException(
+        'Your seller application is awaiting admin approval. You cannot manage shop categories until it is approved.',
+      );
+    }
+  }
   private async getApprovedSellerShop(
     userId: string,
     shopId: string,
@@ -99,9 +123,7 @@ export class CategoriesService {
       throw new NotFoundException(
         'Shop not found or you do not own this shop.',
       );
-    if (seller.status !== SellerStatus.APPROVED || seller.approved !== true) {
-      throw new ForbiddenException('Your seller account is not approved.');
-    }
+    this.assertSellerApproved(seller);
     const shop = seller.shops?.find((item) => item.id === shopId);
     if (!shop) throw new NotFoundException('Shop not found.');
     if (shop.status !== ShopStatus.ACTIVE)
