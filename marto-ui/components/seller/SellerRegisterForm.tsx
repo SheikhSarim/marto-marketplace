@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState } from "react";
@@ -24,7 +25,7 @@ import { Input } from "@/components/ui/input";
 type SellerRegisterValues = z.infer<typeof sellerRegisterSchema>;
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 interface SellerRegisterFormProps {
   onSuccess?: () => void;
@@ -32,8 +33,10 @@ interface SellerRegisterFormProps {
 
 export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
   const { sellerRegister } = useAuthStore();
+
   const { data: categoriesRes, isLoading: categoriesLoading } =
     useActiveShopCategories();
+
   const shopCategories = categoriesRes?.data || [];
 
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -75,21 +78,26 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
     setter: React.Dispatch<React.SetStateAction<File | null>>,
   ) => {
     setFileError(null);
+
     const file = e.target.files?.[0] || null;
+
     if (!file) {
       setter(null);
       return;
     }
+
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       setFileError("Images must be JPEG, PNG, or WebP format.");
       e.target.value = "";
       return;
     }
+
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
       setFileError("Each image file must be 5 MB or smaller.");
       e.target.value = "";
       return;
     }
+
     setter(file);
   };
 
@@ -98,6 +106,7 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
     setFileError(null);
 
     const formData = new FormData();
+
     formData.append("name", values.name);
     formData.append("email", values.email);
     formData.append("password", values.password);
@@ -109,7 +118,12 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
     formData.append("city", values.city);
     formData.append("shop_name", values.shop_name);
     formData.append("shop_description", values.shop_description);
-    formData.append("shop_category", values.shop_category);
+
+    // Map frontend field to backend field
+    if (values.shop_category !== "other") {
+      formData.append("shop_category_id", values.shop_category);
+    }
+
     if (
       values.shop_category === "other" &&
       values.custom_category_name?.trim()
@@ -119,12 +133,19 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
         values.custom_category_name.trim(),
       );
     }
+
     formData.append("delivery_information", values.delivery_information);
 
-    if (logoFile) formData.append("shop_logo", logoFile);
-    if (coverFile) formData.append("shop_cover_image", coverFile);
+    if (logoFile) {
+      formData.append("shop_logo", logoFile);
+    }
+
+    if (coverFile) {
+      formData.append("shop_cover_image", coverFile);
+    }
 
     const res = await sellerRegister(formData);
+
     if (!res.success) {
       setServerError(res.message || "Could not submit application.");
       toast.error(res.message || "Seller registration failed.");
@@ -134,6 +155,7 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
     toast.success("Seller application submitted", {
       description: "Check your email inbox to verify your account.",
     });
+
     setSubmittedEmail(values.email);
     onSuccess?.();
   };
@@ -144,15 +166,18 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
         <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-status-success flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-6 h-6" />
         </div>
+
         <h2 className="font-display font-bold text-xl text-on-surface">
           Application Received
         </h2>
+
         <p className="text-sm text-text-muted max-w-md mx-auto leading-relaxed">
           We sent an email verification link to{" "}
           <strong className="text-on-surface">{submittedEmail}</strong>. Please
           verify your email first, after which a Super Admin will review your
           business application.
         </p>
+
         <div className="inline-flex items-center gap-2 text-xs text-primary font-semibold">
           <Mail className="w-4 h-4" />
           <span>
@@ -195,9 +220,7 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
             </label>
             <Input {...register("name")} placeholder="Owner legal name" />
             {errors.name && (
-              <p className="text-xs text-status-danger">
-                {errors.name.message}
-              </p>
+              <p className="text-xs text-status-danger">{errors.name.message}</p>
             )}
           </div>
 
@@ -211,9 +234,7 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
               placeholder="owner@company.pk"
             />
             {errors.email && (
-              <p className="text-xs text-status-danger">
-                {errors.email.message}
-              </p>
+              <p className="text-xs text-status-danger">{errors.email.message}</p>
             )}
           </div>
 
@@ -227,9 +248,7 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
               placeholder="Min 8 characters"
             />
             {errors.password && (
-              <p className="text-xs text-status-danger">
-                {errors.password.message}
-              </p>
+              <p className="text-xs text-status-danger">{errors.password.message}</p>
             )}
           </div>
 
@@ -313,9 +332,7 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
             </label>
             <Input {...register("cnic")} placeholder="42101-1234567-1" />
             {errors.cnic && (
-              <p className="text-xs text-status-danger">
-                {errors.cnic.message}
-              </p>
+              <p className="text-xs text-status-danger">{errors.cnic.message}</p>
             )}
           </div>
 
@@ -328,9 +345,7 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
               placeholder="Lahore, Karachi, Islamabad..."
             />
             {errors.city && (
-              <p className="text-xs text-status-danger">
-                {errors.city.message}
-              </p>
+              <p className="text-xs text-status-danger">{errors.city.message}</p>
             )}
           </div>
 
@@ -370,9 +385,7 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
               placeholder="Storefront display name"
             />
             {errors.shop_name && (
-              <p className="text-xs text-status-danger">
-                {errors.shop_name.message}
-              </p>
+              <p className="text-xs text-status-danger">{errors.shop_name.message}</p>
             )}
           </div>
 
@@ -380,23 +393,25 @@ export function SellerRegisterForm({ onSuccess }: SellerRegisterFormProps) {
             <label className="text-xs font-semibold text-on-surface">
               Primary Shop Category *
             </label>
+
             <select
               {...register("shop_category")}
               disabled={categoriesLoading}
               className="w-full h-11 px-3 rounded-lg border border-border-slate bg-surface-card text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container/25 focus:border-primary-container"
             >
               <option value="">
-                {categoriesLoading
-                  ? "Loading categories..."
-                  : "Select category"}
+                {categoriesLoading ? "Loading categories..." : "Select category"}
               </option>
+
               {shopCategories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
+
               <option value="other">Other (Specify Custom Category)</option>
             </select>
+
             {errors.shop_category && (
               <p className="text-xs text-status-danger">
                 {errors.shop_category.message}
