@@ -181,8 +181,11 @@ export interface Seller {
   rejection_reason?: string | null;
   rejectionReason?: string | null;
   created_at?: string;
+  updated_at?: string;
   business_name?: string;
   business_email?: string;
+  business_phone?: string;
+  business_address?: string;
   registeredDate: string;
   approvedDate?: string;
   shopId?: string;
@@ -191,13 +194,25 @@ export interface Seller {
     id: string;
     name: string;
     email: string;
-    email_verified?: boolean;
+    phone?: string | null;
+    is_email_verified?: boolean;
   };
   shops?: Array<{
     id: string;
     name: string;
+    slug?: string;
+    city?: string;
     status: string;
+    created_at?: string;
   }>;
+}
+
+export interface SellerGovernanceReasonDto {
+  reason: string;
+}
+
+export interface EnableSellerDto {
+  reason?: string;
 }
 
 export interface Category {
@@ -508,8 +523,14 @@ export interface AdminShopRecord {
   description?: string;
   logo?: string;
   cover_image?: string;
-  category_name?: string;
-  category?: string;
+  shopCategory?: {
+    id: string;
+    name: string;
+    slug: string;
+    description?: string;
+  } | null;
+
+  custom_category_name?: string | null;
   address?: string;
   city?: string;
   contact_phone?: string;
@@ -529,7 +550,7 @@ export interface AdminShopRecord {
       id: string;
       name: string;
       email: string;
-      email_verified?: boolean;
+      is_email_verified?: boolean;
     };
   };
 }

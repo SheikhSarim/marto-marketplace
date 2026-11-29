@@ -8,9 +8,9 @@ import { shopService } from "@/services/shop.service";
 import { adminService } from "@/services/admin.service";
 import { userService } from "@/services/user.service";
 import { authService } from "@/services/auth.service";
+import { addressService } from "@/services/address.service";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import {
-  ChangePasswordDto,
   CreateAddressDto,
   CreateCategoryDto,
   CreateProductDto,
@@ -25,16 +25,13 @@ import {
   UpdateProfileDto,
   UpdateShopDto,
   VerifyEmailChangeDto,
+  ChangePasswordDto,
 } from "@/types";
-import { addressService } from "@/services/address.service";
 
 export const queryKeys = {
   publicProducts: (filters?: ProductFilterParams) =>
     ["publicProducts", filters] as const,
   publicProduct: (id: string) => ["publicProduct", id] as const,
-  // Customer address query keys
-  customerAddresses: ["customerAddresses"] as const,
-  customerAddressDetail: (id: string) => ["customerAddressDetail", id] as const,
   publicCategories: ["publicCategories"] as const,
   publicCategoryTree: ["publicCategoryTree"] as const,
   publicShopCollections: (shopId: string) =>
@@ -49,12 +46,16 @@ export const queryKeys = {
     ["sellerCollectionTree", shopId] as const,
   adminSellers: (params?: Record<string, unknown>) =>
     ["adminSellers", params] as const,
+  adminSellerDetail: (sellerId: string) =>
+    ["adminSellerDetail", sellerId] as const,
   adminShops: (params?: Record<string, unknown>) =>
     ["adminShops", params] as const,
   adminShopDetail: (shopId: string) => ["adminShopDetail", shopId] as const,
   adminProductCategories: ["adminProductCategories"] as const,
   adminSellerCollections: ["adminSellerCollections"] as const,
   myProfile: ["myProfile"] as const,
+  customerAddresses: ["customerAddresses"] as const,
+  customerAddressDetail: (id: string) => ["customerAddress", id] as const,
 };
 
 // User Profile & Email Change Queries & Mutations (Customer & Seller)
@@ -374,6 +375,17 @@ export function useAdminSellers(params?: {
   });
 }
 
+export function useAdminSellerDetail(
+  sellerId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminSellerDetail(sellerId || ""),
+    queryFn: () => adminService.getSellerDetails(sellerId!),
+    enabled: Boolean(sellerId) && enabled,
+  });
+}
+
 export function useAdminShops(params?: {
   page?: number;
   limit?: number;
@@ -392,6 +404,7 @@ export function useAdminSellerActions() {
   const qc = useQueryClient();
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["adminSellers"] });
+    qc.invalidateQueries({ queryKey: ["adminSellerDetail"] });
     qc.invalidateQueries({ queryKey: ["adminShops"] });
   };
   return {
@@ -407,6 +420,36 @@ export function useAdminSellerActions() {
         sellerId: string;
         reason: string;
       }) => adminService.rejectSeller(sellerId, reason),
+      onSuccess: invalidate,
+    }),
+    disableSeller: useMutation({
+      mutationFn: ({
+        sellerId,
+        reason,
+      }: {
+        sellerId: string;
+        reason: string;
+      }) => adminService.disableSeller(sellerId, reason),
+      onSuccess: invalidate,
+    }),
+    enableSeller: useMutation({
+      mutationFn: ({
+        sellerId,
+        reason,
+      }: {
+        sellerId: string;
+        reason?: string;
+      }) => adminService.enableSeller(sellerId, reason),
+      onSuccess: invalidate,
+    }),
+    removeSeller: useMutation({
+      mutationFn: ({
+        sellerId,
+        reason,
+      }: {
+        sellerId: string;
+        reason: string;
+      }) => adminService.removeSeller(sellerId, reason),
       onSuccess: invalidate,
     }),
     updateShopStatus: useMutation({

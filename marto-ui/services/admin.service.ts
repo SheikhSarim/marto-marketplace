@@ -81,6 +81,28 @@ export const adminService = {
     );
   },
 
+  async getSellerDetails(sellerId: string): Promise<ApiResponse<Seller>> {
+    if (!ENDPOINTS.ADMIN_SELLER_DETAIL.available) {
+      throw new ApiNotAvailableError(
+        'ADMIN_SELLER_DETAIL',
+        ENDPOINTS.ADMIN_SELLER_DETAIL.method,
+        ENDPOINTS.ADMIN_SELLER_DETAIL.path
+      );
+    }
+    const res = await apiClient.get<ApiResponse<Seller> | Seller>(
+      `/admin/sellers/${encodeURIComponent(sellerId)}`
+    );
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res as ApiResponse<Seller>;
+    }
+    return {
+      success: true,
+      statusCode: 200,
+      message: 'Seller details retrieved successfully.',
+      data: res as Seller,
+    };
+  },
+
   async approveSeller(sellerId: string): Promise<ApiResponse<unknown>> {
     return apiClient.patch<ApiResponse<unknown>>(
       `/admin/${encodeURIComponent(sellerId)}/approve`
@@ -90,7 +112,49 @@ export const adminService = {
   async rejectSeller(sellerId: string, reason: string): Promise<ApiResponse<unknown>> {
     return apiClient.patch<ApiResponse<unknown>>(
       `/admin/${encodeURIComponent(sellerId)}/reject`,
-      { reason }
+      { reason: reason.trim() }
+    );
+  },
+
+  async disableSeller(sellerId: string, reason: string): Promise<ApiResponse<unknown>> {
+    if (!ENDPOINTS.ADMIN_SELLER_DISABLE.available) {
+      throw new ApiNotAvailableError(
+        'ADMIN_SELLER_DISABLE',
+        ENDPOINTS.ADMIN_SELLER_DISABLE.method,
+        ENDPOINTS.ADMIN_SELLER_DISABLE.path
+      );
+    }
+    return apiClient.patch<ApiResponse<unknown>>(
+      `/admin/sellers/${encodeURIComponent(sellerId)}/disable`,
+      { reason: reason.trim() }
+    );
+  },
+
+  async enableSeller(sellerId: string, reason?: string): Promise<ApiResponse<unknown>> {
+    if (!ENDPOINTS.ADMIN_SELLER_ENABLE.available) {
+      throw new ApiNotAvailableError(
+        'ADMIN_SELLER_ENABLE',
+        ENDPOINTS.ADMIN_SELLER_ENABLE.method,
+        ENDPOINTS.ADMIN_SELLER_ENABLE.path
+      );
+    }
+    return apiClient.patch<ApiResponse<unknown>>(
+      `/admin/sellers/${encodeURIComponent(sellerId)}/enable`,
+      reason?.trim() ? { reason: reason.trim() } : {}
+    );
+  },
+
+  async removeSeller(sellerId: string, reason: string): Promise<ApiResponse<unknown>> {
+    if (!ENDPOINTS.ADMIN_SELLER_REMOVE.available) {
+      throw new ApiNotAvailableError(
+        'ADMIN_SELLER_REMOVE',
+        ENDPOINTS.ADMIN_SELLER_REMOVE.method,
+        ENDPOINTS.ADMIN_SELLER_REMOVE.path
+      );
+    }
+    return apiClient.patch<ApiResponse<unknown>>(
+      `/admin/sellers/${encodeURIComponent(sellerId)}/remove`,
+      { reason: reason.trim() }
     );
   },
 

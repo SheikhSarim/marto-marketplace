@@ -229,3 +229,33 @@ export const addressFormSchema = z.object({
     .or(z.literal("")),
   is_default: z.boolean(),
 });
+
+export const disableSellerSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(
+      5,
+      "Provide a clear reason for disabling this seller (min 5 characters).",
+    )
+    .max(500, "Reason must be 500 characters or fewer."),
+});
+
+export const removeSellerSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(
+      5,
+      "Provide a clear reason for removing this seller (min 5 characters).",
+    )
+    .max(500, "Reason must be 500 characters or fewer."),
+});
+
+export const enableSellerSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .max(500, "Note must be 500 characters or fewer.")
+    .optional(),
+});

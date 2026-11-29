@@ -409,7 +409,14 @@ export const ENDPOINTS = {
     method: "GET",
     path: "/admin/sellers",
     available: true,
-    description: "Paginated seller applications",
+    description: "Paginated seller applications and accounts",
+  },
+  ADMIN_SELLER_DETAIL: {
+    method: "GET",
+    path: "/admin/sellers/:sellerId",
+    available: true,
+    description:
+      "Retrieve full business, applicant, and shop details for a seller",
   },
   ADMIN_SELLER_APPROVE: {
     method: "PATCH",
@@ -422,6 +429,25 @@ export const ENDPOINTS = {
     path: "/admin/:sellerId/reject",
     available: true,
     description: "Reject seller application",
+  },
+  ADMIN_SELLER_DISABLE: {
+    method: "PATCH",
+    path: "/admin/sellers/:sellerId/disable",
+    available: true,
+    description: "Disable an approved seller and deactivate associated shops",
+  },
+  ADMIN_SELLER_ENABLE: {
+    method: "PATCH",
+    path: "/admin/sellers/:sellerId/enable",
+    available: true,
+    description: "Re-enable a disabled seller and activate associated shops",
+  },
+  ADMIN_SELLER_REMOVE: {
+    method: "PATCH",
+    path: "/admin/sellers/:sellerId/remove",
+    available: true,
+    description:
+      "Mark a seller account as removed while preserving historical records",
   },
   ADMIN_SHOPS: {
     method: "GET",
