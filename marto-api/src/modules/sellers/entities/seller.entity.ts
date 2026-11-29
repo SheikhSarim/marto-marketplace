@@ -63,6 +63,12 @@ export class Seller {
   @Column({ type: 'text', nullable: true })
   rejection_reason!: string | null;
 
+  @Column({ type: 'text', nullable: true, default: null })
+  disable_reason!: string | null;
+
+  @Column({ type: 'text', nullable: true, default: null })
+  remove_reason!: string | null;
+
   @Column({ default: false })
   approved!: boolean;
 

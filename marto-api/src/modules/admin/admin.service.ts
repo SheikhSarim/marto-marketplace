@@ -3,6 +3,7 @@ import {
   ConflictException,
   NotFoundException,
   Logger,
+  BadRequestException,
 } from '@nestjs/common';
 
 import { DataSource } from 'typeorm';
@@ -36,7 +37,8 @@ export class AdminService {
       .getRepository(Seller)
       .createQueryBuilder('seller')
       .innerJoinAndSelect('seller.user', 'user')
-      .leftJoinAndSelect('seller.shops', 'shop');
+      .leftJoinAndSelect('seller.shops', 'shop')
+      .leftJoinAndSelect('shop.shopCategory', 'shopCategory');
 
     // Status filter
     if (query.status) {
@@ -67,6 +69,7 @@ export class AdminService {
         id: seller.id,
         business_name: seller.business_name,
         business_email: seller.business_email,
+        city: seller.city,
         status: seller.status,
         approved: seller.approved,
         rejection_reason: seller.rejection_reason,
@@ -83,11 +86,251 @@ export class AdminService {
           id: shop.id,
           name: shop.name,
           status: shop.status,
+          custom_category_name: shop.custom_category_name,
+          shopCategory: shop.shopCategory
+            ? {
+                id: shop.shopCategory.id,
+                name: shop.shopCategory.name,
+              }
+            : null,
         })),
       })),
       meta: result.meta,
     };
   }
+
+  // GET SELLER DETAILS
+  async getSellerDetails(sellerId: string) {
+    const sellerRepository = this.dataSource.getRepository(Seller);
+
+    const seller = await sellerRepository.findOne({
+      where: { id: sellerId },
+      relations: ['user', 'shops', 'shops.shopCategory'],
+    });
+
+    if (!seller) {
+      throw new NotFoundException('Seller not found.');
+    }
+
+    this.logger.log(`Admin fetched details for seller ${sellerId}.`);
+
+    return {
+      success: true,
+      data: {
+        id: seller.id,
+        business_name: seller.business_name,
+        business_email: seller.business_email,
+        business_phone: seller.business_phone,
+        business_address: seller.business_address,
+        city: seller.city,
+        status: seller.status,
+        approved: seller.approved,
+        rejection_reason: seller.rejection_reason,
+        created_at: seller.created_at,
+        updated_at: seller.updated_at,
+
+        user: {
+          id: seller.user.id,
+          name: seller.user.name,
+          email: seller.user.email,
+          profile_pic: seller.user.profile_pic,
+          is_email_verified: seller.user.is_email_verified,
+          status: seller.user.status,
+          created_at: seller.user.created_at,
+          updated_at: seller.user.updated_at,
+        },
+
+        shops: (seller.shops ?? []).map((shop) => ({
+          id: shop.id,
+          name: shop.name,
+          description: shop.description,
+          logo_url: shop.logo_url,
+          cover_image_url: shop.cover_image_url,
+          address: shop.address,
+          city: shop.city,
+          contact_phone: shop.contact_phone,
+          contact_email: shop.contact_email,
+          opening_hours: shop.opening_hours,
+          delivery_information: shop.delivery_information,
+          status: shop.status,
+          disabled_by: shop.disabled_by,
+          created_at: shop.created_at,
+          updated_at: shop.updated_at,
+
+          // NEW SHOP CATEGORY FIELDS
+          custom_category_name: shop.custom_category_name,
+
+          shopCategory: shop.shopCategory
+            ? {
+                id: shop.shopCategory.id,
+                name: shop.shopCategory.name,
+              }
+            : null,
+        })),
+      },
+    };
+  }
+
+  // DISABLE SELLER
+  async disableSeller(sellerId: string, reason: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const sellerRepository = manager.getRepository(Seller);
+      const shopRepository = manager.getRepository(Shop);
+
+      const seller = await sellerRepository.findOne({
+        where: { id: sellerId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!seller) {
+        throw new NotFoundException('Seller not found.');
+      }
+
+      if (seller.status !== SellerStatus.APPROVED) {
+        throw new BadRequestException('Only approved sellers can be disabled.');
+      }
+
+      seller.status = SellerStatus.DISABLED;
+      seller.disable_reason = reason;
+
+      await sellerRepository.save(seller);
+
+      const shops = await shopRepository.find({
+        where: { seller: { id: sellerId } },
+      });
+
+      for (const shop of shops) {
+        shop.status = ShopStatus.INACTIVE;
+        shop.disabled_by = DisabledBy.ADMIN;
+      }
+
+      if (shops.length > 0) {
+        await shopRepository.save(shops);
+      }
+
+      this.logger.log(
+        `Seller ${sellerId} disabled by admin. ${shops.length} associated shop(s) deactivated.`,
+      );
+
+      return {
+        success: true,
+        message: 'Seller disabled successfully.',
+        data: {
+          seller_id: seller.id,
+          status: seller.status,
+          disable_reason: seller.disable_reason,
+          deactivated_shops: shops.length,
+        },
+      };
+    });
+  }
+
+  async enableSeller(sellerId: string, reason?: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const sellerRepository = manager.getRepository(Seller);
+      const shopRepository = manager.getRepository(Shop);
+
+      const seller = await sellerRepository.findOne({
+        where: { id: sellerId },
+      });
+
+      if (!seller) {
+        throw new NotFoundException('Seller not found.');
+      }
+
+      if (seller.status !== SellerStatus.DISABLED) {
+        throw new BadRequestException('Only disabled sellers can be enabled.');
+      }
+
+      const shops = await shopRepository.find({
+        where: { seller: { id: sellerId } },
+      });
+
+      seller.status = SellerStatus.APPROVED;
+      seller.approved = true;
+      seller.disable_reason = null;
+
+      await sellerRepository.save(seller);
+
+      for (const shop of shops) {
+        shop.status = ShopStatus.ACTIVE;
+        shop.disabled_by = null;
+      }
+
+      if (shops.length > 0) {
+        await shopRepository.save(shops);
+      }
+
+      this.logger.log(
+        `Seller ${sellerId} enabled by admin. ${shops.length} associated shop(s) activated.`,
+      );
+
+      return {
+        success: true,
+        message: 'Seller enabled successfully.',
+        data: {
+          seller_id: seller.id,
+          status: seller.status,
+          activated_shops: shops.length,
+        },
+      };
+    });
+  }
+
+  async removeSeller(sellerId: string, reason: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const sellerRepository = manager.getRepository(Seller);
+      const shopRepository = manager.getRepository(Shop);
+
+      const seller = await sellerRepository.findOne({
+        where: { id: sellerId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!seller) {
+        throw new NotFoundException('Seller not found.');
+      }
+
+      if (seller.status !== SellerStatus.DISABLED) {
+        throw new BadRequestException('Only disabled sellers can be removed.');
+      }
+
+      const shops = await shopRepository.find({
+        where: { seller: { id: sellerId } },
+      });
+
+      seller.status = SellerStatus.REMOVED;
+      seller.approved = false;
+      seller.remove_reason = reason;
+
+      await sellerRepository.save(seller);
+
+      for (const shop of shops) {
+        shop.status = ShopStatus.INACTIVE;
+        shop.disabled_by = DisabledBy.ADMIN;
+      }
+
+      if (shops.length > 0) {
+        await shopRepository.save(shops);
+      }
+
+      this.logger.log(
+        `Seller ${sellerId} permanently removed by admin. ${shops.length} associated shop(s) deactivated.`,
+      );
+
+      return {
+        success: true,
+        message: 'Seller removed successfully.',
+        data: {
+          seller_id: seller.id,
+          status: seller.status,
+          remove_reason: seller.remove_reason,
+          deactivated_shops: shops.length,
+        },
+      };
+    });
+  }
+
   // APPROVE SELLER APPLICATION
   async approveApplication(sellerId: string) {
     const result = await this.dataSource.transaction(async (manager) => {
@@ -261,7 +504,8 @@ export class AdminService {
     const queryBuilder = shopRepository
       .createQueryBuilder('shop')
       .innerJoinAndSelect('shop.seller', 'seller')
-      .innerJoinAndSelect('seller.user', 'user');
+      .innerJoinAndSelect('seller.user', 'user')
+      .leftJoinAndSelect('shop.shopCategory', 'shopCategory');
 
     if (query.status) {
       queryBuilder.andWhere('shop.status = :status', {
@@ -300,6 +544,17 @@ export class AdminService {
         status: shop.status,
         created_at: shop.created_at,
         disabled_by: shop.disabled_by,
+
+        // NEW SHOP CATEGORY FIELDS
+        custom_category_name: shop.custom_category_name,
+
+        shopCategory: shop.shopCategory
+          ? {
+              id: shop.shopCategory.id,
+              name: shop.shopCategory.name,
+            }
+          : null,
+
         seller: {
           id: shop.seller.id,
           business_name: shop.seller.business_name,
@@ -318,7 +573,7 @@ export class AdminService {
 
     const shop = await shopRepository.findOne({
       where: { id: shopId },
-      relations: ['seller', 'seller.user'],
+      relations: ['seller', 'seller.user', 'shopCategory'],
     });
 
     if (!shop) {
@@ -333,7 +588,17 @@ export class AdminService {
         id: shop.id,
         name: shop.name,
         description: shop.description,
-        // category_name: shop.category_name,
+
+        // SHOP CATEGORY
+        custom_category_name: shop.custom_category_name,
+
+        shopCategory: shop.shopCategory
+          ? {
+              id: shop.shopCategory.id,
+              name: shop.shopCategory.name,
+            }
+          : null,
+
         logo_url: shop.logo_url,
         cover_image_url: shop.cover_image_url,
         address: shop.address,

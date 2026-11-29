@@ -37,6 +37,9 @@ import { SellerStatus } from '../../common/enums/seller-status.enum';
 import { UpdateAdminShopStatusDto } from './dto/update-shop-status-byadmin.dto';
 import { AdminShopsQueryDto } from './dto/admin-shops-query.dto';
 import { ShopStatus } from 'src/common/enums/shop-status.enum';
+import { DisableSellerDto } from './dto/disable-seller.dto';
+import { EnableSellerDto } from './dto/enable-seller.dto';
+import { RemoveSellerDto } from './dto/remove-seller.dto';
 
 @ApiTags('Admin')
 @ApiBearerAuth()
@@ -114,6 +117,7 @@ export class AdminController {
             id: '550e8400-e29b-41d4-a716-446655440000',
             business_name: 'Marto Electronics',
             business_email: 'business@example.com',
+            city: 'Karachi',
             status: 'PENDING',
             approved: false,
             rejection_reason: null,
@@ -159,7 +163,46 @@ export class AdminController {
   listSellers(@Query() query: AdminSellersQueryDto) {
     return this.adminService.listSellers(query);
   }
+  // GET SELLER DETAILS
+  @Get('sellers/:sellerId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get seller details',
+    description:
+      'Retrieves complete available seller business information, applicant details, and associated shops. Accessible only to Super Admin.',
+  })
+  @ApiParam({
+    name: 'sellerId',
+    description: 'UUID of the seller.',
+    type: String,
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Seller details retrieved successfully.',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Invalid seller UUID.',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Authentication token is missing or invalid.',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'Only Super Admin can access seller details.',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Seller not found.',
+  })
+  async getSellerDetails(
+    @Param('sellerId', new ParseUUIDPipe()) sellerId: string,
+  ) {
+    this.logger.log(`Admin requested details for seller ${sellerId}.`);
 
+    return this.adminService.getSellerDetails(sellerId);
+  }
   // APPROVE SELLER APPLICATION
   @Patch(':sellerId/approve')
   @HttpCode(HttpStatus.OK)
@@ -301,7 +344,84 @@ export class AdminController {
   ) {
     return this.adminService.rejectApplication(sellerId, dto.reason);
   }
+  // DISABLE SELLER
+  @Patch('sellers/:sellerId/disable')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Disable seller',
+    description:
+      'Disables an approved seller, deactivates all associated shops, and preserves historical records.',
+  })
+  @ApiParam({
+    name: 'sellerId',
+    description: 'UUID of the seller.',
+    type: String,
+  })
+  @ApiBody({ type: DisableSellerDto })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Seller disabled successfully.',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Invalid UUID or seller cannot be disabled.',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Seller not found.',
+  })
+  async disableSeller(
+    @Param('sellerId', new ParseUUIDPipe()) sellerId: string,
+    @Body() dto: DisableSellerDto,
+  ) {
+    this.logger.log(`Admin requested disabling seller ${sellerId}.`);
 
+    return this.adminService.disableSeller(sellerId, dto.reason);
+  }
+
+  @Patch('sellers/:sellerId/enable')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Enable seller',
+    description:
+      'Enables a disabled seller and activates all associated shops.',
+  })
+  @ApiParam({
+    name: 'sellerId',
+    description: 'UUID of the seller.',
+    type: String,
+  })
+  @ApiBody({ type: EnableSellerDto })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Seller enabled successfully.',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Seller cannot be enabled.',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Seller not found.',
+  })
+  async enableSeller(
+    @Param('sellerId', new ParseUUIDPipe()) sellerId: string,
+    @Body() dto: EnableSellerDto,
+  ) {
+    this.logger.log(`Admin requested enabling seller ${sellerId}.`);
+
+    return this.adminService.enableSeller(sellerId, dto.reason);
+  }
+
+  @Patch('sellers/:sellerId/remove')
+  removeSeller(
+    @Param('sellerId', ParseUUIDPipe) sellerId: string,
+    @Body() dto: RemoveSellerDto,
+  ) {
+    this.logger.log(`Admin requested removal of seller ${sellerId}`);
+
+    return this.adminService.removeSeller(sellerId, dto.reason);
+  }
   // LIST ALL SHOPS
   @Get('shops')
   @HttpCode(HttpStatus.OK)
