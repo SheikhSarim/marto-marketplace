@@ -40,6 +40,8 @@ import { ShopStatus } from 'src/common/enums/shop-status.enum';
 import { DisableSellerDto } from './dto/disable-seller.dto';
 import { EnableSellerDto } from './dto/enable-seller.dto';
 import { RemoveSellerDto } from './dto/remove-seller.dto';
+import { AdminCustomersQueryDto } from './dto/admin-customers-query.dto';
+import { UserStatus } from 'src/common/enums/user-status.enum';
 
 @ApiTags('Admin')
 @ApiBearerAuth()
@@ -642,5 +644,108 @@ export class AdminController {
     @Body() dto: UpdateAdminShopStatusDto,
   ) {
     return this.adminService.updateShopStatus(shopId, dto);
+  }
+
+  //====================================================
+  //
+  //  USER MANAGEMENT (CUSTOMERS)
+  //
+  //====================================================
+
+  // GET ALL CUSTOMERS
+  @Get('customers')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get all customers',
+    description:
+      'Retrieves paginated customer accounts with search, status filtering, and sorting. Only accessible to Super Admin.',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    example: 'ali',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: UserStatus,
+    description: 'Filter customers by account status.',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    enum: [
+      'user.created_at',
+      'user.name',
+      'user.email',
+      'user.status',
+      'user.last_login_at',
+    ],
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    enum: ['ASC', 'DESC'],
+    example: 'DESC',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Customers retrieved successfully.',
+    schema: {
+      example: {
+        success: true,
+        data: [
+          {
+            id: '650e8400-e29b-41d4-a716-446655440000',
+            name: 'Ali Khan',
+            email: 'ali@example.com',
+            profile_pic: 'https://example.com/profile.jpg',
+            role: 'CUSTOMER',
+            status: 'ACTIVE',
+            is_email_verified: true,
+            created_at: '2026-10-20T10:30:00.000Z',
+            last_login_at: '2026-10-25T12:30:00.000Z',
+          },
+        ],
+        meta: {
+          total: 24,
+          page: 1,
+          limit: 10,
+          totalPages: 3,
+          hasNextPage: true,
+          hasPreviousPage: false,
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Invalid pagination, sorting, or status query parameters.',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Authentication token is missing or invalid.',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'Only Super Admin can access customers.',
+  })
+  async listCustomers(@Query() query: AdminCustomersQueryDto) {
+    this.logger.log('Admin requested customer listing.');
+
+    return this.adminService.listCustomers(query);
   }
 }

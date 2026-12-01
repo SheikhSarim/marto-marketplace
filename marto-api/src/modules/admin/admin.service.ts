@@ -20,6 +20,9 @@ import { PaginationProvider } from 'src/common/providers/pagination.provider';
 import { DisabledBy } from 'src/common/enums/disable-by.enum';
 import { UpdateAdminShopStatusDto } from './dto/update-shop-status-byadmin.dto';
 import { AdminShopsQueryDto } from './dto/admin-shops-query.dto';
+import { UserRole } from 'src/common/enums/user-roles.enum';
+import { AdminCustomersQueryDto } from './dto/admin-customers-query.dto';
+import { User } from '../users/entities/user.entity';
 
 @Injectable()
 export class AdminService {
@@ -669,6 +672,70 @@ export class AdminService {
         status: updatedShop.status,
         disabled_by: updatedShop.disabled_by,
       },
+    };
+  }
+
+  //====================================================
+  //
+  //  USER MANAGEMENT (CUSTOMERS)
+  //
+  //====================================================
+
+  // GET ALL CUSTOMERS
+  async listCustomers(query: AdminCustomersQueryDto) {
+    const queryBuilder = this.dataSource
+      .getRepository(User)
+      .createQueryBuilder('user')
+      .select([
+        'user.id',
+        'user.name',
+        'user.email',
+        'user.profile_pic',
+        'user.role',
+        'user.status',
+        'user.is_email_verified',
+        'user.created_at',
+        'user.last_login_at',
+      ])
+      .where('user.role = :role', {
+        role: UserRole.CUSTOMER,
+      });
+
+    // Status filter
+    if (query.status) {
+      queryBuilder.andWhere('user.status = :status', {
+        status: query.status,
+      });
+    }
+
+    const result = await this.paginationProvider.paginate(queryBuilder, query, {
+      searchFields: ['user.name', 'user.email'],
+      allowedSortFields: [
+        'user.created_at',
+        'user.name',
+        'user.email',
+        'user.status',
+        'user.last_login_at',
+      ],
+      defaultSortField: 'user.created_at',
+    });
+
+    this.logger.log('Admin fetched customer listing.');
+
+    return {
+      success: true,
+      data: result.data.map((customer) => ({
+        id: customer.id,
+        name: customer.name,
+        email: customer.email,
+        profile_pic: customer.profile_pic,
+        role: customer.role,
+        status: customer.status,
+        is_email_verified: customer.is_email_verified,
+        created_at: customer.created_at,
+        last_login_at: customer.last_login_at,
+      })),
+      meta: result.meta,
     };
   }
 }
