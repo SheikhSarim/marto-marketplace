@@ -150,6 +150,75 @@ Business Rules:
   const document = SwaggerModule.createDocument(app, swaggerConfig);
 
   /**
+   * Swagger API Grouping
+   * Admin and Auth APIs
+   */
+
+  for (const [path, pathItem] of Object.entries(document.paths)) {
+    for (const [method, operation] of Object.entries(pathItem)) {
+      if (
+        !operation ||
+        typeof operation !== 'object' ||
+        !('tags' in operation)
+      ) {
+        continue;
+      }
+
+      // =====================================
+      // ADMIN MANAGEMENT
+      // =====================================
+
+      if (path.startsWith('/api/v1/admin/sellers')) {
+        operation.tags = ['Admin - Seller Management'];
+      } else if (
+        path.startsWith('/api/v1/admin/') &&
+        (path.includes('/approve') || path.includes('/reject'))
+      ) {
+        operation.tags = ['Admin - Seller Management'];
+      } else if (path.startsWith('/api/v1/admin/shops')) {
+        operation.tags = ['Admin - Shop Management'];
+      } else if (path.startsWith('/api/v1/admin/customers')) {
+        operation.tags = ['Admin - User Management'];
+      }
+
+      // =====================================
+      // AUTH MANAGEMENT
+      // =====================================
+      else if (
+        path.startsWith('/api/v1/auth/session') ||
+        path.startsWith('/api/v1/auth/refresh') ||
+        path.startsWith('/api/v1/auth/logout')
+      ) {
+        operation.tags = ['Auth - Session Management'];
+      } else if (path.startsWith('/api/v1/auth/admin/')) {
+        operation.tags = ['Auth - Admin Authentication'];
+      } else if (
+        path.startsWith('/api/v1/auth/seller/') ||
+        path.startsWith('/api/v1/auth/register/seller') ||
+        path.startsWith('/api/v1/auth/verify-email')
+      ) {
+        operation.tags = ['Auth - Seller Authentication'];
+      } else if (
+        path.startsWith('/api/v1/auth/customer/') ||
+        path.startsWith('/api/v1/auth/register/customer')
+      ) {
+        if (
+          path.includes('forgot-password') ||
+          path.includes('reset-password')
+        ) {
+          operation.tags = ['Auth - Password Management'];
+        } else {
+          operation.tags = ['Auth - Customer Authentication'];
+        }
+      } else if (path.startsWith('/api/v1/auth/change-password')) {
+        operation.tags = ['Auth - Password Management'];
+      } else if (path.startsWith('/api/v1/auth/email/')) {
+        operation.tags = ['Auth - Email Management'];
+      }
+    }
+  }
+
+  /**
    * Swagger UI
    * http://localhost:3001/api
    */
