@@ -857,6 +857,19 @@ export class AdminService {
       }
     }
 
+    try {
+      await this.mailService.sendCustomerProfilePictureNotification({
+        email: user.email,
+        name: user.name,
+        action: 'UPDATED',
+      });
+    } catch (error) {
+      this.logger.error(
+        `Profile picture update notification failed for customer ${customerId}.`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+
     this.logger.log(
       `Admin updated profile picture for customer ${customerId}.`,
     );
@@ -914,6 +927,19 @@ export class AdminService {
       }
     }
 
+    try {
+      await this.mailService.sendCustomerProfilePictureNotification({
+        email: user.email,
+        name: user.name,
+        action: 'REMOVED',
+      });
+    } catch (error) {
+      this.logger.error(
+        `Profile picture removal notification failed for customer ${customerId}.`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+
     this.logger.log(
       `Admin removed profile picture for customer ${customerId}.`,
     );
@@ -923,7 +949,7 @@ export class AdminService {
       message: 'Customer profile picture removed successfully.',
       data: {
         customer_id: user.id,
-        profile_pic: null,
+        profile_pic: user.profile_pic,
       },
     };
   }

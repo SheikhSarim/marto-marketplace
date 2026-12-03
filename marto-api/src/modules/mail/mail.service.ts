@@ -182,4 +182,41 @@ export class MailService {
       },
     });
   }
+
+  // CUSTOMER PROFILE PICTURE UPDATE NOTIFICATION
+  async sendCustomerProfilePictureNotification(data: {
+    email: string;
+    name: string;
+    action: 'UPDATED' | 'REMOVED';
+  }): Promise<void> {
+    const isUpdated = data.action === 'UPDATED';
+
+    try {
+      const result = await this.mailerService.sendMail({
+        to: data.email,
+        subject: isUpdated
+          ? 'Marto Marketplace — Profile Picture Updated'
+          : 'Marto Marketplace — Profile Picture Removed',
+        template: 'customers/profile-picture-notification',
+        context: {
+          name: data.name,
+          action: data.action,
+          actionMessage: isUpdated
+            ? 'Your profile picture has been updated by the Marto Marketplace administration team.'
+            : 'Your profile picture has been removed by the Marto Marketplace administration team and your default avatar has been restored.',
+        },
+      });
+
+      this.logger.log(
+        `Customer profile picture notification accepted for ${data.email}. Message ID: ${result.messageId}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send profile picture notification to ${data.email}.`,
+        error instanceof Error ? error.stack : undefined,
+      );
+
+      throw error;
+    }
+  }
 }
