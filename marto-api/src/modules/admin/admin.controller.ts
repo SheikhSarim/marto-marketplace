@@ -748,4 +748,85 @@ export class AdminController {
 
     return this.adminService.listCustomers(query);
   }
+
+  // GET CUSTOMER DETAILS
+  @Get('customers/:customerId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get customer details',
+    description:
+      'Retrieves customer account information, profile details, account monitoring information, and saved addresses. Accessible only to Super Admin.',
+  })
+  @ApiParam({
+    name: 'customerId',
+    description: 'UUID of the customer.',
+    type: String,
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Customer details retrieved successfully.',
+    schema: {
+      example: {
+        success: true,
+        data: {
+          account: {
+            id: '650e8400-e29b-41d4-a716-446655440000',
+            name: 'Ali Khan',
+            email: 'ali@example.com',
+            role: 'CUSTOMER',
+            status: 'ACTIVE',
+            profile_pic: 'https://example.com/profile.jpg',
+            is_email_verified: true,
+            created_at: '2026-10-20T10:30:00.000Z',
+            updated_at: '2026-10-25T12:30:00.000Z',
+            last_login_at: '2026-10-25T12:30:00.000Z',
+          },
+          customer: {
+            id: '750e8400-e29b-41d4-a716-446655440000',
+            full_name: 'Ali Khan',
+            phone: '+923001234567',
+            created_at: '2026-10-20T10:30:00.000Z',
+            updated_at: '2026-10-20T10:30:00.000Z',
+          },
+          addresses: [
+            {
+              id: '850e8400-e29b-41d4-a716-446655440000',
+              full_name: 'Ali Khan',
+              phone: '+923001234567',
+              address_line: 'House 123, Street 5',
+              city: 'Karachi',
+              postal_code: '75500',
+              is_default: true,
+              created_at: '2026-10-20T10:30:00.000Z',
+              updated_at: '2026-10-20T10:30:00.000Z',
+            },
+          ],
+          orders: [],
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Invalid customer UUID.',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Authentication token is missing or invalid.',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'Only Super Admin can access customer details.',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Customer not found.',
+  })
+  async getCustomerDetails(
+    @Param('customerId', new ParseUUIDPipe()) customerId: string,
+  ) {
+    this.logger.log(`Admin requested details for customer ${customerId}.`);
+
+    return this.adminService.getCustomerDetails(customerId);
+  }
 }

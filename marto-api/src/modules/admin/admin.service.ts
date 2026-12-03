@@ -738,4 +738,69 @@ export class AdminService {
       meta: result.meta,
     };
   }
+
+  // GET CUSTOMER DETAILS
+  async getCustomerDetails(customerId: string) {
+    const userRepository = this.dataSource.getRepository(User);
+
+    const user = await userRepository.findOne({
+      where: {
+        id: customerId,
+        role: UserRole.CUSTOMER,
+      },
+      relations: ['customer', 'customer.addresses'],
+    });
+
+    if (!user) {
+      throw new NotFoundException('Customer not found.');
+    }
+
+    const customer = user.customer;
+
+    if (!customer) {
+      throw new NotFoundException('Customer profile not found.');
+    }
+
+    this.logger.log(`Admin fetched details for customer ${customerId}.`);
+
+    return {
+      success: true,
+      data: {
+        account: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          status: user.status,
+          profile_pic: user.profile_pic,
+          is_email_verified: user.is_email_verified,
+          created_at: user.created_at,
+          updated_at: user.updated_at,
+          last_login_at: user.last_login_at,
+        },
+
+        customer: {
+          id: customer.id,
+          full_name: customer.full_name,
+          phone: customer.phone,
+          created_at: customer.created_at,
+          updated_at: customer.updated_at,
+        },
+
+        addresses: (customer.addresses ?? []).map((address) => ({
+          id: address.id,
+          full_name: address.full_name,
+          phone: address.phone,
+          address_line: address.address_line,
+          city: address.city,
+          postal_code: address.postal_code,
+          is_default: address.is_default,
+          created_at: address.created_at,
+          updated_at: address.updated_at,
+        })),
+
+        orders: [],
+      },
+    };
+  }
 }
