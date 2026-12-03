@@ -7,12 +7,14 @@ import { AdminService } from './admin.service';
 import { Shop } from '../shops/entities/shop.entity';
 import { MailModule } from '../mail/mail.module';
 import { PaginationModule } from 'src/common/pagination.module';
+import { UploadsModule } from 'src/common/uploads/uploads.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, Seller, Shop]),
     MailModule,
     PaginationModule,
+    UploadsModule,
   ],
   controllers: [AdminController],
   providers: [AdminService],

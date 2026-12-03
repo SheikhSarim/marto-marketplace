@@ -23,6 +23,8 @@ import { AdminShopsQueryDto } from './dto/admin-shops-query.dto';
 import { UserRole } from 'src/common/enums/user-roles.enum';
 import { AdminCustomersQueryDto } from './dto/admin-customers-query.dto';
 import { User } from '../users/entities/user.entity';
+import { UploadedImageFile } from 'src/common/uploads/upload-file.type';
+import { CloudinaryUploadService } from 'src/common/uploads/cloudinary-upload.service';
 
 @Injectable()
 export class AdminService {
@@ -32,6 +34,7 @@ export class AdminService {
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
     private readonly paginationProvider: PaginationProvider,
+    private readonly cloudinaryUploadService: CloudinaryUploadService,
   ) {}
 
   // GET ALL SELLERS
@@ -800,6 +803,127 @@ export class AdminService {
         })),
 
         orders: [],
+      },
+    };
+  }
+
+  // UPDATE CUSTOMER PROFILE PICTURE
+  async updateCustomerProfilePicture(
+    customerId: string,
+    file: UploadedImageFile,
+  ) {
+    const userRepository = this.dataSource.getRepository(User);
+
+    const user = await userRepository.findOne({
+      where: {
+        id: customerId,
+        role: UserRole.CUSTOMER,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Customer not found.');
+    }
+
+    const oldPublicId = user.profile_pic_public_id;
+
+    // Upload new profile picture
+    const uploadedImage = await this.cloudinaryUploadService.uploadImage(
+      file,
+      'PROFILE_IMAGES',
+    );
+
+    user.profile_pic = uploadedImage.url;
+    user.profile_pic_public_id = uploadedImage.publicId;
+
+    try {
+      await userRepository.save(user);
+    } catch (error) {
+      // Delete newly uploaded image if database update fails
+      await this.cloudinaryUploadService.deleteImage(uploadedImage.publicId);
+
+      throw error;
+    }
+
+    // Delete previous image after successful database update
+    if (oldPublicId) {
+      try {
+        await this.cloudinaryUploadService.deleteImage(oldPublicId);
+      } catch (error) {
+        this.logger.error(
+          `Failed to delete previous profile picture for customer ${customerId}.`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+
+    this.logger.log(
+      `Admin updated profile picture for customer ${customerId}.`,
+    );
+
+    return {
+      success: true,
+      message: 'Customer profile picture updated successfully.',
+      data: {
+        customer_id: user.id,
+        profile_pic: user.profile_pic,
+      },
+    };
+  }
+
+  // REMOVE CUSTOMER PROFILE PICTURE
+  async removeCustomerProfilePicture(customerId: string) {
+    const userRepository = this.dataSource.getRepository(User);
+
+    const user = await userRepository.findOne({
+      where: {
+        id: customerId,
+        role: UserRole.CUSTOMER,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Customer not found.');
+    }
+
+    if (!user.profile_pic) {
+      throw new BadRequestException(
+        'Customer does not have a profile picture.',
+      );
+    }
+
+    const oldPublicId = user.profile_pic_public_id;
+
+    // Remove picture reference from database
+    user.profile_pic =
+      'https://res.cloudinary.com/dk6pkgyak/image/upload/v1761949436/default-avatar_e2tpup.jpg';
+
+    user.profile_pic_public_id = null;
+
+    await userRepository.save(user);
+
+    // Delete image from Cloudinary
+    if (oldPublicId) {
+      try {
+        await this.cloudinaryUploadService.deleteImage(oldPublicId);
+      } catch (error) {
+        this.logger.error(
+          `Failed to delete profile picture from Cloudinary for customer ${customerId}.`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+
+    this.logger.log(
+      `Admin removed profile picture for customer ${customerId}.`,
+    );
+
+    return {
+      success: true,
+      message: 'Customer profile picture removed successfully.',
+      data: {
+        customer_id: user.id,
+        profile_pic: null,
       },
     };
   }

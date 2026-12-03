@@ -10,6 +10,12 @@ import {
   UseGuards,
   Query,
   Logger,
+  ParseFilePipe,
+  UploadedFile,
+  MaxFileSizeValidator,
+  FileTypeValidator,
+  UseInterceptors,
+  Delete,
 } from '@nestjs/common';
 
 import {
@@ -20,7 +26,10 @@ import {
   ApiBody,
   ApiBearerAuth,
   ApiQuery,
+  ApiConsumes,
 } from '@nestjs/swagger';
+
+import type { UploadedImageFile } from 'src/common/uploads/upload-file.type';
 
 import { AdminService } from './admin.service';
 
@@ -42,6 +51,7 @@ import { EnableSellerDto } from './dto/enable-seller.dto';
 import { RemoveSellerDto } from './dto/remove-seller.dto';
 import { AdminCustomersQueryDto } from './dto/admin-customers-query.dto';
 import { UserStatus } from 'src/common/enums/user-status.enum';
+import { FileInterceptor } from '@nestjs/platform-express';
 
 @ApiTags('Admin')
 @ApiBearerAuth()
@@ -828,5 +838,122 @@ export class AdminController {
     this.logger.log(`Admin requested details for customer ${customerId}.`);
 
     return this.adminService.getCustomerDetails(customerId);
+  }
+
+  // UPDATE CUSTOMER PROFILE PICTURE
+  @Patch('customers/:customerId/avatar')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: 5 * 1024 * 1024,
+      },
+    }),
+  )
+  @ApiOperation({
+    summary: 'Update customer profile picture',
+    description:
+      'Uploads and updates a customer profile picture using Cloudinary. Only Super Admin can perform this action.',
+  })
+  @ApiParam({
+    name: 'customerId',
+    description: 'UUID of the customer.',
+    type: String,
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Customer profile picture updated successfully.',
+    schema: {
+      example: {
+        success: true,
+        message: 'Customer profile picture updated successfully.',
+        data: {
+          customer_id: '650e8400-e29b-41d4-a716-446655440000',
+          profile_pic: 'https://res.cloudinary.com/example/profile.jpg',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Invalid customer UUID or missing/invalid image file.',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Authentication token is missing or invalid.',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'Only Super Admin can update customer profile pictures.',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Customer not found.',
+  })
+  @ApiResponse({
+    status: HttpStatus.PAYLOAD_TOO_LARGE,
+    description: 'Image file exceeds the 5 MB limit.',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+    description: 'Only JPEG, PNG, and WebP images are allowed.',
+  })
+  async updateCustomerProfilePicture(
+    @Param('customerId', new ParseUUIDPipe()) customerId: string,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({
+            maxSize: 5 * 1024 * 1024,
+          }),
+          new FileTypeValidator({
+            fileType: /^image\/(jpeg|png|webp)$/,
+          }),
+        ],
+      }),
+    )
+    file: UploadedImageFile,
+  ) {
+    this.logger.log(
+      `Admin requested profile picture update for customer ${customerId}.`,
+    );
+
+    return this.adminService.updateCustomerProfilePicture(customerId, file);
+  }
+
+  // REMOVE CUSTOMER PROFILE PICTURE
+  @Delete('customers/:customerId/avatar')
+  @ApiOperation({
+    summary: 'Remove customer profile picture',
+  })
+  @ApiParam({
+    name: 'customerId',
+    description: 'Customer UUID',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Customer profile picture removed successfully.',
+  })
+  async removeCustomerProfilePicture(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+  ) {
+    this.logger.log(
+      `Admin requested profile picture removal for customer ${customerId}.`,
+    );
+
+    return this.adminService.removeCustomerProfilePicture(customerId);
   }
 }
