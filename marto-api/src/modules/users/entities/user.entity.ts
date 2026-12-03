@@ -65,6 +65,12 @@ export class User {
   })
   profile_pic!: string;
 
+  @Column({
+    type: 'varchar',
+    nullable: true,
+  })
+  profile_pic_public_id?: string | null;
+
   // Existing email-verification flag; reused by seller onboarding.
   @Column({ type: 'boolean', default: false })
   is_email_verified!: boolean;

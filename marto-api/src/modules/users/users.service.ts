@@ -205,6 +205,8 @@ export class UsersService {
 
     try {
       user.profile_pic = uploadedImage.url;
+      user.profile_pic_public_id = uploadedImage.publicId;
+
       await this.userRepository.save(user);
 
       return {
@@ -212,7 +214,6 @@ export class UsersService {
         profile_pic: user.profile_pic,
       };
     } catch (error) {
-      // Clean up the newly uploaded image if the database update fails.
       await this.cloudinaryUploadService.deleteImage(uploadedImage.publicId);
 
       throw error;
