@@ -191,13 +191,19 @@ export class MailService {
   }): Promise<void> {
     const isUpdated = data.action === 'UPDATED';
 
+    this.logger.log('📧 [PROFILE EMAIL] Notification process started');
+
+    this.logger.log(`📧 [PROFILE EMAIL] Recipient: ${data.email}`);
+
+    this.logger.log(`📧 [PROFILE EMAIL] Action: ${data.action}`);
+
     try {
       const result = await this.mailerService.sendMail({
         to: data.email,
         subject: isUpdated
           ? 'Marto Marketplace — Profile Picture Updated'
           : 'Marto Marketplace — Profile Picture Removed',
-        template: 'customers/profile-picture-notification',
+        template: 'customers/profile-pic-notification',
         context: {
           name: data.name,
           action: data.action,
@@ -208,12 +214,16 @@ export class MailService {
       });
 
       this.logger.log(
-        `Customer profile picture notification accepted for ${data.email}. Message ID: ${result.messageId}`,
+        '✅ [PROFILE EMAIL] Email successfully accepted by mail transport',
       );
+
+      this.logger.log(`✅ [PROFILE EMAIL] Recipient: ${data.email}`);
+
+      this.logger.log(`✅ [PROFILE EMAIL] Message ID: ${result.messageId}`);
     } catch (error) {
       this.logger.error(
-        `Failed to send profile picture notification to ${data.email}.`,
-        error instanceof Error ? error.stack : undefined,
+        `❌ [PROFILE EMAIL] Failed to send email to ${data.email}`,
+        error instanceof Error ? error.stack : String(error),
       );
 
       throw error;

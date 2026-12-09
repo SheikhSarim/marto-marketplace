@@ -1,7 +1,8 @@
-
 export enum UserStatus {
   ACTIVE = 'ACTIVE',
   INACTIVE = 'INACTIVE',
+  DISABLED = 'DISABLED',
   SUSPENDED = 'SUSPENDED',
-  PENDING = 'PENDING'
+  PENDING = 'PENDING',
+  REMOVED = 'REMOVED',
 }

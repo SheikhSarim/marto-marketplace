@@ -25,6 +25,7 @@ import { AdminCustomersQueryDto } from './dto/admin-customers-query.dto';
 import { User } from '../users/entities/user.entity';
 import { UploadedImageFile } from 'src/common/uploads/upload-file.type';
 import { CloudinaryUploadService } from 'src/common/uploads/cloudinary-upload.service';
+import { UpdateCustomerStatusDto } from './dto/update-customer.status..dto';
 
 @Injectable()
 export class AdminService {
@@ -950,6 +951,41 @@ export class AdminService {
       data: {
         customer_id: user.id,
         profile_pic: user.profile_pic,
+      },
+    };
+  }
+
+  // UPDATE CUSTOMER ACCOUNT STATUS
+  async updateCustomerStatus(customerId: string, dto: UpdateCustomerStatusDto) {
+    const userRepository = this.dataSource.getRepository(User);
+
+    const user = await userRepository.findOne({
+      where: {
+        id: customerId,
+        role: UserRole.CUSTOMER,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Customer not found.');
+    }
+
+    user.status = dto.status;
+    user.status_reason = dto.reason?.trim() || null;
+
+    await userRepository.save(user);
+
+    this.logger.log(
+      `Admin updated customer ${customerId} status to ${dto.status}.`,
+    );
+
+    return {
+      success: true,
+      message: 'Customer account status updated successfully.',
+      data: {
+        customer_id: user.id,
+        status: user.status,
+        status_reason: user.status_reason,
       },
     };
   }

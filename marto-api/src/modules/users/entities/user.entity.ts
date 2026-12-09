@@ -59,6 +59,13 @@ export class User {
   @Column({
     type: 'varchar',
     length: 500,
+    nullable: true,
+  })
+  status_reason?: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 500,
     nullable: false,
     default:
       'https://res.cloudinary.com/dk6pkgyak/image/upload/v1761949436/default-avatar_e2tpup.jpg',

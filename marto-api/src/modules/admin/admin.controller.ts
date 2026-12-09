@@ -52,6 +52,7 @@ import { RemoveSellerDto } from './dto/remove-seller.dto';
 import { AdminCustomersQueryDto } from './dto/admin-customers-query.dto';
 import { UserStatus } from 'src/common/enums/user-status.enum';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { UpdateCustomerStatusDto } from './dto/update-customer.status..dto';
 
 @ApiTags('Admin')
 @ApiBearerAuth()
@@ -955,5 +956,29 @@ export class AdminController {
     );
 
     return this.adminService.removeCustomerProfilePicture(customerId);
+  }
+
+  // UPDATE CUSTOMER ACCOUNT STATUS
+  @Patch('customers/:customerId/status')
+  @ApiOperation({
+    summary: 'Update customer account status',
+  })
+  @ApiParam({
+    name: 'customerId',
+    description: 'Customer UUID',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Customer account status updated successfully.',
+  })
+  async updateCustomerStatus(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Body() dto: UpdateCustomerStatusDto,
+  ) {
+    this.logger.log(
+      `Admin requested status update for customer ${customerId}.`,
+    );
+
+    return this.adminService.updateCustomerStatus(customerId, dto);
   }
 }
