@@ -554,3 +554,64 @@ export interface AdminShopRecord {
     };
   };
 }
+
+export type CustomerAccountStatus =
+  | "ACTIVE"
+  | "INACTIVE"
+  | "DISABLED"
+  | "SUSPENDED"
+  | "PENDING"
+  | "REMOVED";
+
+export interface AdminCustomerListItem {
+  id: string;
+  name: string;
+  email: string;
+  profile_pic?: string | null;
+  role: UserRole | string;
+  status: CustomerAccountStatus;
+  is_email_verified: boolean;
+  created_at: string;
+  last_login_at?: string | null;
+}
+
+export interface AdminCustomerOrderSummary {
+  id: string;
+  order_number?: string;
+  orderNumber?: string;
+  status?: string;
+  order_status?: string;
+  total?: number;
+  total_amount?: number;
+  payment_method?: string;
+  payment_status?: string;
+  created_at?: string;
+}
+
+export interface AdminCustomerDetail {
+  account: {
+    id: string;
+    name: string;
+    email: string;
+    role: UserRole | string;
+    status: CustomerAccountStatus;
+    profile_pic?: string | null;
+    is_email_verified: boolean;
+    created_at: string;
+    updated_at?: string;
+    last_login_at?: string | null;
+  };
+  customer?: {
+    id: string;
+    full_name?: string | null;
+    phone?: string | null;
+    created_at?: string;
+    updated_at?: string;
+  } | null;
+  addresses: Address[];
+  orders: AdminCustomerOrderSummary[];
+}
+
+export interface UpdateCustomerStatusDto {
+  status: CustomerAccountStatus;
+}

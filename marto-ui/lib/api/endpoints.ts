@@ -468,6 +468,40 @@ export const ENDPOINTS = {
     description: "Update shop status (ACTIVE, INACTIVE, SUSPENDED, DISABLED)",
   },
 
+  // Admin Customers
+  ADMIN_CUSTOMERS: {
+    method: "GET",
+    path: "/admin/customers",
+    available: true,
+    description:
+      "Paginated customer accounts with search, status filtering, and sorting",
+  },
+  ADMIN_CUSTOMER_DETAIL: {
+    method: "GET",
+    path: "/admin/customers/:customerId",
+    available: true,
+    description:
+      "Retrieve customer account, profile, saved addresses, and orders",
+  },
+  ADMIN_CUSTOMER_STATUS: {
+    method: "PATCH",
+    path: "/admin/customers/:customerId/status",
+    available: true,
+    description: "Update customer account status",
+  },
+  ADMIN_CUSTOMER_AVATAR_UPDATE: {
+    method: "PATCH",
+    path: "/admin/customers/:customerId/avatar",
+    available: true,
+    description: "Upload or replace customer profile picture",
+  },
+  ADMIN_CUSTOMER_AVATAR_DELETE: {
+    method: "DELETE",
+    path: "/admin/customers/:customerId/avatar",
+    available: true,
+    description: "Remove customer profile picture",
+  },
+
   // =========================================================================
   // NOT YET IN OPENAPI SPECIFICATION (available: false -> <FeatureUnavailable />)
   // =========================================================================

@@ -259,3 +259,14 @@ export const enableSellerSchema = z.object({
     .max(500, "Note must be 500 characters or fewer.")
     .optional(),
 });
+
+export const updateCustomerStatusSchema = z.object({
+  status: z.enum([
+    "ACTIVE",
+    "INACTIVE",
+    "DISABLED",
+    "SUSPENDED",
+    "PENDING",
+    "REMOVED",
+  ]),
+});

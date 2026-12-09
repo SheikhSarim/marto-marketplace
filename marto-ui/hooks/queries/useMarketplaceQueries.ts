@@ -26,6 +26,7 @@ import {
   UpdateShopDto,
   VerifyEmailChangeDto,
   ChangePasswordDto,
+  CustomerAccountStatus,
 } from "@/types";
 
 export const queryKeys = {
@@ -48,6 +49,10 @@ export const queryKeys = {
     ["adminSellers", params] as const,
   adminSellerDetail: (sellerId: string) =>
     ["adminSellerDetail", sellerId] as const,
+  adminCustomers: (params?: Record<string, unknown>) =>
+    ["adminCustomers", params] as const,
+  adminCustomerDetail: (customerId: string) =>
+    ["adminCustomerDetail", customerId] as const,
   adminShops: (params?: Record<string, unknown>) =>
     ["adminShops", params] as const,
   adminShopDetail: (shopId: string) => ["adminShopDetail", shopId] as const,
@@ -461,6 +466,76 @@ export function useAdminSellerActions() {
         status: ShopStatus;
       }) => adminService.updateAdminShopStatus(shopId, status),
       onSuccess: invalidate,
+    }),
+  };
+}
+
+export function useAdminCustomers(params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: CustomerAccountStatus;
+  sortBy?:
+    | "user.created_at"
+    | "user.name"
+    | "user.email"
+    | "user.status"
+    | "user.last_login_at";
+  sortOrder?: "ASC" | "DESC";
+}) {
+  return useQuery({
+    queryKey: queryKeys.adminCustomers(params),
+    queryFn: () => adminService.getCustomersPaginated(params),
+  });
+}
+
+export function useAdminCustomerDetail(
+  customerId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminCustomerDetail(customerId || ""),
+    queryFn: () => adminService.getCustomerDetails(customerId!),
+    enabled: Boolean(customerId) && enabled,
+  });
+}
+
+export function useAdminCustomerActions() {
+  const qc = useQueryClient();
+  const invalidate = (customerId?: string) => {
+    qc.invalidateQueries({ queryKey: ["adminCustomers"] });
+    if (customerId) {
+      qc.invalidateQueries({
+        queryKey: queryKeys.adminCustomerDetail(customerId),
+      });
+    } else {
+      qc.invalidateQueries({ queryKey: ["adminCustomerDetail"] });
+    }
+  };
+
+  return {
+    updateCustomerStatus: useMutation({
+      mutationFn: ({
+        customerId,
+        status,
+        reason,
+      }: {
+        customerId: string;
+        status: CustomerAccountStatus;
+        reason?: string;
+      }) => adminService.updateCustomerStatus(customerId, status, reason),
+
+      onSuccess: (_res, vars) => invalidate(vars.customerId),
+    }),
+    updateCustomerAvatar: useMutation({
+      mutationFn: ({ customerId, file }: { customerId: string; file: File }) =>
+        adminService.updateCustomerAvatar(customerId, file),
+      onSuccess: (_res, vars) => invalidate(vars.customerId),
+    }),
+    removeCustomerAvatar: useMutation({
+      mutationFn: (customerId: string) =>
+        adminService.removeCustomerAvatar(customerId),
+      onSuccess: (_res, customerId) => invalidate(customerId),
     }),
   };
 }
