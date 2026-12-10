@@ -1,3 +1,4 @@
+
 import { Injectable, Logger } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 
@@ -5,7 +6,22 @@ import { MailerService } from '@nestjs-modules/mailer';
 export class MailService {
   private readonly logger = new Logger(MailService.name);
 
+  // CUSTOMER ACCOUNT STATUS COLORS
+  private readonly statusColors: Record<string, string> = {
+    ACTIVE: '#16A34A',     // Green
+    INACTIVE: '#6B7280',   // Grey
+    PENDING: '#D97706',    // Amber
+    SUSPENDED: '#DC2626',  // Red
+    DISABLED: '#4B5563',   // Dark Grey
+    REMOVED: '#991B1B',    // Dark Red
+  };
+
   constructor(private readonly mailerService: MailerService) {}
+
+  // GET CUSTOMER ACCOUNT STATUS COLOR
+  private getStatusColor(status: string): string {
+    return this.statusColors[status?.toUpperCase()] ?? '#374151';
+  }
 
   // EXISTING SELLER APPLICATION STATUS EMAIL
   async sendSellerApplicationStatus(data: {
@@ -167,6 +183,7 @@ export class MailService {
     }
   }
 
+  // PASSWORD RESET EMAIL
   async sendPasswordResetEmail(data: {
     email: string;
     name: string;
@@ -192,9 +209,7 @@ export class MailService {
     const isUpdated = data.action === 'UPDATED';
 
     this.logger.log('📧 [PROFILE EMAIL] Notification process started');
-
     this.logger.log(`📧 [PROFILE EMAIL] Recipient: ${data.email}`);
-
     this.logger.log(`📧 [PROFILE EMAIL] Action: ${data.action}`);
 
     try {
@@ -216,14 +231,50 @@ export class MailService {
       this.logger.log(
         '✅ [PROFILE EMAIL] Email successfully accepted by mail transport',
       );
-
       this.logger.log(`✅ [PROFILE EMAIL] Recipient: ${data.email}`);
-
       this.logger.log(`✅ [PROFILE EMAIL] Message ID: ${result.messageId}`);
     } catch (error) {
       this.logger.error(
         `❌ [PROFILE EMAIL] Failed to send email to ${data.email}`,
         error instanceof Error ? error.stack : String(error),
+      );
+
+      throw error;
+    }
+  }
+
+  // CUSTOMER ACCOUNT STATUS CHANGE NOTIFICATION
+  async sendCustomerAccountStatusNotification(data: {
+    email: string;
+    name: string;
+    previousStatus: string;
+    newStatus: string;
+    reason?: string | null;
+  }): Promise<void> {
+    try {
+      const statusColor = this.getStatusColor(data.newStatus);
+
+      const result = await this.mailerService.sendMail({
+        to: data.email,
+        subject: 'Marto Marketplace — Account Status Update',
+        template: 'customers/account-status-notification',
+        context: {
+          name: data.name,
+          previousStatus: data.previousStatus,
+          newStatus: data.newStatus,
+          statusColor,
+          reason: data.reason || null,
+        },
+      });
+
+      this.logger.log(
+        `Customer account status notification accepted for ${data.email}. ` +
+        `Status: ${data.newStatus}, Color: ${statusColor}, Message ID: ${result.messageId}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send customer account status notification to ${data.email}.`,
+        error instanceof Error ? error.stack : undefined,
       );
 
       throw error;

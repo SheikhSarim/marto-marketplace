@@ -956,6 +956,7 @@ export class AdminService {
   }
 
   // UPDATE CUSTOMER ACCOUNT STATUS
+
   async updateCustomerStatus(customerId: string, dto: UpdateCustomerStatusDto) {
     const userRepository = this.dataSource.getRepository(User);
 
@@ -970,10 +971,35 @@ export class AdminService {
       throw new NotFoundException('Customer not found.');
     }
 
+    const previousStatus = user.status;
+    const statusChanged = previousStatus !== dto.status;
+
     user.status = dto.status;
     user.status_reason = dto.reason?.trim() || null;
 
     await userRepository.save(user);
+
+    // Send email only when account status actually changes.
+    if (statusChanged) {
+      try {
+        await this.mailService.sendCustomerAccountStatusNotification({
+          email: user.email,
+          name: user.name,
+          previousStatus,
+          newStatus: user.status,
+          reason: user.status_reason,
+        });
+
+        this.logger.log(
+          `Account status notification sent for customer ${customerId}.`,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Account status notification failed for customer ${customerId}.`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      }
+    }
 
     this.logger.log(
       `Admin updated customer ${customerId} status to ${dto.status}.`,
