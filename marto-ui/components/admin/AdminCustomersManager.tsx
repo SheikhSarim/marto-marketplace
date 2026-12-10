@@ -70,7 +70,6 @@ const RESTRICTIVE_STATUSES: CustomerAccountStatus[] = [
   "REMOVED",
 ];
 
-// Extended schema so Zod does NOT strip `reason`
 const statusFormSchema = updateCustomerStatusSchema.extend({
   reason: z.string().optional(),
 });
@@ -138,6 +137,7 @@ export function AdminCustomersManager() {
 
   const [detailSeed, setDetailSeed] = useState<AdminCustomerListItem | null>(null);
   const [quickConfirm, setQuickConfirm] = useState<QuickStatusConfirmState | null>(null);
+  const [quickReason, setQuickReason] = useState("");
   const [statusModal, setStatusModal] = useState<StatusModalState | null>(null);
   const [removeAvatarTarget, setRemoveAvatarTarget] = useState<{
     id: string;
@@ -193,7 +193,12 @@ export function AdminCustomersManager() {
         if (!actions.removeCustomerAvatar.isPending) setRemoveAvatarTarget(null);
       } else if (statusModal) {
         if (!actions.updateCustomerStatus.isPending) setStatusModal(null);
-      } else if (detailSeed && !quickConfirm) {
+      } else if (quickConfirm) {
+        if (!actions.updateCustomerStatus.isPending) {
+          setQuickConfirm(null);
+          setQuickReason("");
+        }
+      } else if (detailSeed) {
         setDetailSeed(null);
       }
     };
@@ -202,8 +207,8 @@ export function AdminCustomersManager() {
   }, [
     removeAvatarTarget,
     statusModal,
-    detailSeed,
     quickConfirm,
+    detailSeed,
     actions.removeCustomerAvatar.isPending,
     actions.updateCustomerStatus.isPending,
   ]);
@@ -215,6 +220,21 @@ export function AdminCustomersManager() {
   ) => {
     reset({ status: currentStatus, reason: "" });
     setStatusModal({ customerId, customerName, currentStatus });
+  };
+
+  const openQuickConfirm = (
+    customerId: string,
+    customerName: string,
+    currentStatus: CustomerAccountStatus,
+    nextStatus: CustomerAccountStatus,
+  ) => {
+    setQuickReason("");
+    setQuickConfirm({
+      customerId,
+      customerName,
+      currentStatus,
+      nextStatus,
+    });
   };
 
   const handleSortColumn = (colKey: string) => {
@@ -244,11 +264,20 @@ export function AdminCustomersManager() {
 
   const handleConfirmQuickStatus = async () => {
     if (!quickConfirm) return;
+
+    const needsReason = requiresReason(quickConfirm.nextStatus);
+    if (needsReason && !quickReason.trim()) {
+      toast.error("Please provide a reason for this status change.");
+      return;
+    }
+
     try {
       const res = await actions.updateCustomerStatus.mutateAsync({
         customerId: quickConfirm.customerId,
         status: quickConfirm.nextStatus,
+        reason: quickReason.trim() || undefined,
       });
+
       toast.success(
         extractResponseMessage(
           res,
@@ -256,6 +285,7 @@ export function AdminCustomersManager() {
         ),
       );
       setQuickConfirm(null);
+      setQuickReason("");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Status update failed.");
     }
@@ -269,7 +299,6 @@ export function AdminCustomersManager() {
       return;
     }
 
-    // Reason required for restrictive statuses
     if (requiresReason(values.status) && !values.reason?.trim()) {
       toast.error("Please provide a reason for this status change.");
       return;
@@ -280,10 +309,6 @@ export function AdminCustomersManager() {
         customerId: statusModal.customerId,
         status: values.status,
         reason: values.reason?.trim() || undefined,
-      } as {
-        customerId: string;
-        status: CustomerAccountStatus;
-        reason?: string;
       });
 
       toast.success(
@@ -367,12 +392,7 @@ export function AdminCustomersManager() {
             variant="outline"
             size="sm"
             onClick={() =>
-              setQuickConfirm({
-                customerId: customer.id,
-                customerName: customer.name,
-                currentStatus: status,
-                nextStatus: "ACTIVE",
-              })
+              openQuickConfirm(customer.id, customer.name, status, "ACTIVE")
             }
             className="text-status-success border-emerald-200 hover:bg-emerald-50"
           >
@@ -387,12 +407,7 @@ export function AdminCustomersManager() {
             variant="destructive-outline"
             size="sm"
             onClick={() =>
-              setQuickConfirm({
-                customerId: customer.id,
-                customerName: customer.name,
-                currentStatus: status,
-                nextStatus: "SUSPENDED",
-              })
+              openQuickConfirm(customer.id, customer.name, status, "SUSPENDED")
             }
           >
             <ShieldAlert className="w-3.5 h-3.5" />
@@ -406,12 +421,7 @@ export function AdminCustomersManager() {
             variant="outline"
             size="sm"
             onClick={() =>
-              setQuickConfirm({
-                customerId: customer.id,
-                customerName: customer.name,
-                currentStatus: status,
-                nextStatus: "DISABLED",
-              })
+              openQuickConfirm(customer.id, customer.name, status, "DISABLED")
             }
             className="text-amber-700 border-amber-200 hover:bg-amber-50"
           >
@@ -426,12 +436,7 @@ export function AdminCustomersManager() {
             variant="destructive-outline"
             size="sm"
             onClick={() =>
-              setQuickConfirm({
-                customerId: customer.id,
-                customerName: customer.name,
-                currentStatus: status,
-                nextStatus: "REMOVED",
-              })
+              openQuickConfirm(customer.id, customer.name, status, "REMOVED")
             }
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -561,6 +566,11 @@ export function AdminCustomersManager() {
   const isReasonMissing = isReasonRequired && !reasonValue?.trim();
   const isSameStatus = selectedModalStatus === statusModal?.currentStatus;
 
+  const quickNeedsReason = quickConfirm
+    ? requiresReason(quickConfirm.nextStatus)
+    : false;
+  const quickReasonMissing = quickNeedsReason && !quickReason.trim();
+
   return (
     <div className="space-y-6">
       <div>
@@ -657,31 +667,100 @@ export function AdminCustomersManager() {
         onSort={handleSortColumn}
       />
 
-      {/* Quick Status Transition Confirmation Dialog */}
-      <ConfirmDialog
-        open={Boolean(quickConfirm)}
-        onOpenChange={(open) => {
-          if (!open) setQuickConfirm(null);
-        }}
-        title={`Change Status to ${quickConfirm?.nextStatus || ""}?`}
-        description={`You are updating "${
-          quickConfirm?.customerName || "this customer"
-        }" from ${quickConfirm?.currentStatus || ""} to ${
-          quickConfirm?.nextStatus || ""
-        }. ${
-          quickConfirm?.nextStatus === "SUSPENDED" ||
-          quickConfirm?.nextStatus === "DISABLED" ||
-          quickConfirm?.nextStatus === "REMOVED"
-            ? "This will immediately restrict customer login access while preserving historical order records."
-            : "This will immediately take effect on the customer account."
-        }`}
-        confirmLabel={`Set ${quickConfirm?.nextStatus || "Status"}`}
-        variant={
-          quickConfirm?.nextStatus === "ACTIVE" ? "default" : "destructive"
-        }
-        isLoading={actions.updateCustomerStatus.isPending}
-        onConfirm={handleConfirmQuickStatus}
-      />
+      {/* Quick Status Transition Modal (with optional reason) */}
+      {quickConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-surface-midnight/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm status change"
+          onClick={() => {
+            if (!actions.updateCustomerStatus.isPending) {
+              setQuickConfirm(null);
+              setQuickReason("");
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-border-slate bg-surface-card p-6 shadow-[var(--shadow-level-3)] space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display font-bold text-lg text-on-surface">
+                  Change Status to {quickConfirm.nextStatus}?
+                </h2>
+                <p className="text-xs text-text-muted mt-1 leading-relaxed">
+                  You are updating &quot;{quickConfirm.customerName}&quot; from{" "}
+                  <strong>{quickConfirm.currentStatus}</strong> to{" "}
+                  <strong>{quickConfirm.nextStatus}</strong>.
+                  {quickNeedsReason
+                    ? " This will immediately restrict customer login access while preserving historical order records."
+                    : " This will immediately take effect on the customer account."}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={actions.updateCustomerStatus.isPending}
+                onClick={() => {
+                  setQuickConfirm(null);
+                  setQuickReason("");
+                }}
+                aria-label="Close"
+                className="p-1 text-text-muted hover:text-on-surface cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {quickNeedsReason && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="quick-status-reason"
+                  className="text-xs font-semibold text-on-surface block"
+                >
+                  Reason / Notes <span className="text-status-danger">*</span>
+                </label>
+                <textarea
+                  id="quick-status-reason"
+                  value={quickReason}
+                  onChange={(e) => setQuickReason(e.target.value)}
+                  rows={3}
+                  placeholder="Enter reason for this status change..."
+                  className="w-full px-3 py-2.5 rounded-lg border border-border-slate bg-surface-card text-sm text-on-surface placeholder:text-text-subtle focus:outline-none focus:border-primary-container resize-none"
+                />
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={actions.updateCustomerStatus.isPending}
+                onClick={() => {
+                  setQuickConfirm(null);
+                  setQuickReason("");
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant={quickNeedsReason ? "destructive" : "pill"}
+                disabled={
+                  actions.updateCustomerStatus.isPending || quickReasonMissing
+                }
+                onClick={handleConfirmQuickStatus}
+              >
+                {actions.updateCustomerStatus.isPending && (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                )}
+                <span>Set {quickConfirm.nextStatus}</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Full Status Selection & Confirmation Modal */}
       {statusModal && (
@@ -727,7 +806,6 @@ export function AdminCustomersManager() {
               onSubmit={handleSubmit(onSubmitStatusModal)}
               className="space-y-4"
             >
-              {/* Status Dropdown */}
               <div className="space-y-1.5">
                 <label
                   htmlFor="customer-status-select"
@@ -753,7 +831,6 @@ export function AdminCustomersManager() {
                 )}
               </div>
 
-              {/* Reason / Notes Field */}
               <div className="space-y-1.5">
                 <label
                   htmlFor="customer-status-reason"
@@ -778,7 +855,6 @@ export function AdminCustomersManager() {
                 )}
               </div>
 
-              {/* Warning for restrictive statuses */}
               {isReasonRequired &&
                 selectedModalStatus !== statusModal.currentStatus && (
                   <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
