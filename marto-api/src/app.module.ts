@@ -24,6 +24,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { CustomersModule } from './modules/customers/customers.module';
 import { MailModule } from './modules/mail/mail.module';
 import { ShopCategoriesModule } from './modules/shop-categories/shop-categories.module';
+import { ProductTagsModule } from './modules/product-tags/product-tags.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { ShopCategoriesModule } from './modules/shop-categories/shop-categories.
     ShopCategoriesModule,
     CategoriesModule,
     ProductsModule,
+    ProductTagsModule,
     AddressesModule,
     CartModule,
     CheckoutModule,

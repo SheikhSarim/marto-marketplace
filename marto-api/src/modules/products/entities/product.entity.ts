@@ -20,6 +20,7 @@ import { ProductShopCategory } from './product-shop-category.entity';
 import { ProductStatus } from '../../../common/enums/product-status.enum';
 import { DiscountType } from '../../../common/enums/discount-type.enum';
 import { DisabledBy } from '../../../common/enums/disable-by.enum';
+import { ProductSelectedTag } from 'src/modules/product-tags/entities/product-selected-tag.entity';
 
 @Entity({ name: 'products' })
 @Index('idx_products_seller_status', ['seller', 'status'])
@@ -65,11 +66,9 @@ export class Product {
   })
   primaryCategory!: Category;
 
-  @OneToMany(
-    () => ProductShopCategory,
-    (assignment) => assignment.product,
-    { cascade: false },
-  )
+  @OneToMany(() => ProductShopCategory, (assignment) => assignment.product, {
+    cascade: false,
+  })
   shopCategoryAssignments!: ProductShopCategory[];
 
   @Column({
@@ -188,12 +187,15 @@ export class Product {
   })
   is_prepaid_only!: boolean;
 
-  @Column({
-    type: 'text',
-    array: true,
-    default: () => "'{}'",
-  })
-  tags!: string[];
+  // @Column({
+  //   type: 'text',
+  //   array: true,
+  //   default: () => "'{}'",
+  // })
+  // tags!: string[];
+
+  @OneToMany(() => ProductSelectedTag, (selectedTag) => selectedTag.product)
+  selectedTags!: ProductSelectedTag[];
 
   @Column({
     type: 'enum',
@@ -237,7 +239,7 @@ export class Product {
 
   @OneToMany(() => ProductImage, (image) => image.product, { cascade: true })
   images!: ProductImage[];
-  
+
   @CreateDateColumn({
     type: 'timestamptz',
   })

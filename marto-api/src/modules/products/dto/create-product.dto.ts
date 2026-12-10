@@ -21,13 +21,15 @@ import { DiscountType } from '../../../common/enums/discount-type.enum';
 
 export class CreateProductDto {
   @ApiProperty({ example: 'Mechanical Gaming Keyboard' })
-  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(2)
   @MaxLength(255)
   name!: string;
 
-  @ApiPropertyOptional({ example: 'RGB mechanical keyboard with blue switches.' })
+  @ApiPropertyOptional({
+    example: 'RGB mechanical keyboard with blue switches.',
+  })
   @IsOptional()
   @IsString()
   @MinLength(1)
@@ -36,16 +38,22 @@ export class CreateProductDto {
 
   @ApiPropertyOptional({ example: 'Logitech', maxLength: 100 })
   @IsOptional()
-  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MaxLength(100)
   brand?: string;
 
-  @ApiProperty({ format: 'uuid', description: 'Mandatory marketplace-wide category ID.' })
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Mandatory marketplace-wide category ID.',
+  })
   @IsUUID()
   primary_category_id!: string;
 
-  @ApiPropertyOptional({ type: [String], description: 'Optional shop-owned collection IDs.' })
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Optional shop-owned collection IDs.',
+  })
   @IsOptional()
   @IsArray()
   @ArrayUnique()
@@ -106,16 +114,23 @@ export class CreateProductDto {
 
   @ApiPropertyOptional({ default: false })
   @IsOptional()
-  @Transform(({ value }) => value === 'true' ? true : value === 'false' ? false : value)
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
   @IsBoolean()
   is_prepaid_only?: boolean = false;
 
-  @ApiPropertyOptional({ type: [String], example: ['gaming', 'keyboard'] })
+  // @ApiPropertyOptional({ type: [String], example: ['gaming', 'keyboard'] })
+  // @IsOptional()
+  // @IsArray()
+  // @ArrayUnique()
+  // @ArrayMaxSize(30)
+  // @IsString({ each: true })
+  // @MaxLength(50, { each: true })
+  // tags?: string[];
   @IsOptional()
   @IsArray()
   @ArrayUnique()
-  @ArrayMaxSize(30)
-  @IsString({ each: true })
-  @MaxLength(50, { each: true })
-  tags?: string[];
+  @IsUUID('4', { each: true })
+  tagIds?: string[];
 }

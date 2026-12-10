@@ -19,6 +19,7 @@ import { ProductShopCategory } from '../../products/entities/product-shop-catego
 import { CategoryStatus } from '../../../common/enums/category-status.enum';
 import { DisabledBy } from '../../../common/enums/disable-by.enum';
 import { ProductCategoryScope } from '../../../common/enums/product-category-scope.enum';
+import { CategoryTag } from 'src/modules/product-tags/entities/category-tag.entity';
 
 /**
  * Unified ProductCategory model.
@@ -39,8 +40,14 @@ import { ProductCategoryScope } from '../../../common/enums/product-category-sco
 @Index('idx_categories_scope_parent', ['scope', 'parent'])
 @Index('idx_categories_scope_slug', ['scope', 'slug'])
 @Index('idx_categories_shop_slug', ['shop', 'slug'])
-@Index('uq_categories_platform_slug', ['slug'], { unique: true, where: `"scope" = 'PLATFORM'` })
-@Index('uq_categories_shop_slug', ['shop', 'slug'], { unique: true, where: `"scope" = 'SHOP' AND "shop_id" IS NOT NULL` })
+@Index('uq_categories_platform_slug', ['slug'], {
+  unique: true,
+  where: `"scope" = 'PLATFORM'`,
+})
+@Index('uq_categories_shop_slug', ['shop', 'slug'], {
+  unique: true,
+  where: `"scope" = 'SHOP' AND "shop_id" IS NOT NULL`,
+})
 export class Category {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -149,12 +156,12 @@ export class Category {
   primaryProducts!: Product[];
 
   // Optional seller-created collections assigned to products.
-  @OneToMany(
-    () => ProductShopCategory,
-    (assignment) => assignment.category,
-  )
+  @OneToMany(() => ProductShopCategory, (assignment) => assignment.category)
   productAssignments!: ProductShopCategory[];
 
+  @OneToMany(() => CategoryTag, (categoryTag) => categoryTag.category)
+  categoryTags!: CategoryTag[];
+  
   @CreateDateColumn({
     type: 'timestamptz',
   })
