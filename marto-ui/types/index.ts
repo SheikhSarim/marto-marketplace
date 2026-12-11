@@ -615,3 +615,36 @@ export interface AdminCustomerDetail {
 export interface UpdateCustomerStatusDto {
   status: CustomerAccountStatus;
 }
+
+export type ProductTagStatus = "ACTIVE" | "DISABLED" | "REMOVED";
+
+export interface ProductTag {
+  id: string;
+  name: string;
+  slug: string;
+  status: ProductTagStatus;
+  created_at?: string;
+  updated_at?: string;
+  assigned_categories_count?: number;
+  products_count?: number;
+}
+
+export interface CreateProductTagDto {
+  name: string;
+}
+
+export interface CreateBulkProductTagsDto {
+  tags: CreateProductTagDto[];
+}
+
+export interface UpdateProductTagDto {
+  name: string;
+}
+
+export interface UpdateProductTagStatusDto {
+  status: ProductTagStatus;
+}
+
+export interface UpdateCategoryProductTagsDto {
+  tagIds: string[];
+}

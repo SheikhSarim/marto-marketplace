@@ -502,6 +502,58 @@ export const ENDPOINTS = {
     description: "Remove customer profile picture",
   },
 
+  // Admin Product Tags & Category Assignments
+  ADMIN_PRODUCT_TAGS: {
+    method: "GET",
+    path: "/admin/product-tags",
+    available: true,
+    description: "List global product tags with optional status filter",
+  },
+  ADMIN_PRODUCT_TAG_CREATE: {
+    method: "POST",
+    path: "/admin/product-tags",
+    available: true,
+    description: "Create a single global product tag",
+  },
+  ADMIN_PRODUCT_TAG_BULK_CREATE: {
+    method: "POST",
+    path: "/admin/product-tags/bulk",
+    available: true,
+    description: "Create up to 100 global product tags in a single transaction",
+  },
+  ADMIN_PRODUCT_TAG_DETAIL: {
+    method: "GET",
+    path: "/admin/product-tags/:id",
+    available: true,
+    description: "Retrieve a single global product tag by ID",
+  },
+  ADMIN_PRODUCT_TAG_UPDATE: {
+    method: "PATCH",
+    path: "/admin/product-tags/:id",
+    available: true,
+    description: "Update a global product tag name and regenerate slug",
+  },
+  ADMIN_PRODUCT_TAG_STATUS: {
+    method: "PATCH",
+    path: "/admin/product-tags/:id/status",
+    available: true,
+    description:
+      "Update a global product tag status (ACTIVE, DISABLED, REMOVED)",
+  },
+  ADMIN_CATEGORY_TAG_ASSIGNMENTS: {
+    method: "GET",
+    path: "/admin/product-tags/categories/:categoryId/assignments",
+    available: true,
+    description: "Get global product tags assigned to a platform category",
+  },
+  ADMIN_CATEGORY_TAG_ASSIGNMENTS_UPDATE: {
+    method: "PUT",
+    path: "/admin/product-tags/categories/:categoryId/assignments",
+    available: true,
+    description:
+      "Replace global product tag assignments for a platform category",
+  },
+
   // =========================================================================
   // NOT YET IN OPENAPI SPECIFICATION (available: false -> <FeatureUnavailable />)
   // =========================================================================

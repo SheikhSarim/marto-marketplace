@@ -1,4 +1,4 @@
-import { LucideIcon } from "lucide-react";
+import { LucideIcon, Tags } from "lucide-react";
 import { UserRole } from "@/types";
 import {
   LayoutDashboard,
@@ -67,6 +67,13 @@ export const SUPER_ADMIN_NAV_ITEMS: DashboardNavItem[] = [
     label: "Categories",
     icon: LayoutGrid,
     href: "/admin/categories",
+    roles: ["SUPER_ADMIN"],
+  },
+  {
+    id: "product-tags",
+    label: "Product Tags",
+    icon: Tags,
+    href: "/admin/product-tags",
     roles: ["SUPER_ADMIN"],
   },
   {

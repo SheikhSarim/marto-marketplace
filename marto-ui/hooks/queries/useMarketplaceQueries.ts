@@ -9,6 +9,7 @@ import { adminService } from "@/services/admin.service";
 import { userService } from "@/services/user.service";
 import { authService } from "@/services/auth.service";
 import { addressService } from "@/services/address.service";
+import { productTagService } from "@/services/productTag.service";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import {
   CreateAddressDto,
@@ -27,6 +28,11 @@ import {
   VerifyEmailChangeDto,
   ChangePasswordDto,
   CustomerAccountStatus,
+  ProductTagStatus,
+  CreateProductTagDto,
+  CreateBulkProductTagsDto,
+  UpdateProductTagDto,
+  UpdateCategoryProductTagsDto,
 } from "@/types";
 
 export const queryKeys = {
@@ -58,6 +64,11 @@ export const queryKeys = {
   adminShopDetail: (shopId: string) => ["adminShopDetail", shopId] as const,
   adminProductCategories: ["adminProductCategories"] as const,
   adminSellerCollections: ["adminSellerCollections"] as const,
+  adminProductTags: (status?: ProductTagStatus) =>
+    ["adminProductTags", status ?? "ALL"] as const,
+  adminProductTagDetail: (id: string) => ["adminProductTagDetail", id] as const,
+  adminCategoryTagAssignments: (categoryId: string) =>
+    ["adminCategoryTagAssignments", categoryId] as const,
   myProfile: ["myProfile"] as const,
   customerAddresses: ["customerAddresses"] as const,
   customerAddressDetail: (id: string) => ["customerAddress", id] as const,
@@ -518,13 +529,10 @@ export function useAdminCustomerActions() {
       mutationFn: ({
         customerId,
         status,
-        reason,
       }: {
         customerId: string;
         status: CustomerAccountStatus;
-        reason?: string;
-      }) => adminService.updateCustomerStatus(customerId, status, reason),
-
+      }) => adminService.updateCustomerStatus(customerId, status),
       onSuccess: (_res, vars) => invalidate(vars.customerId),
     }),
     updateCustomerAvatar: useMutation({
@@ -607,6 +615,88 @@ export function useAdminCategoryMutations() {
       mutationFn: (id: string) =>
         categoryService.removeAdminSellerCollection(id),
       onSuccess: invalidate,
+    }),
+  };
+}
+
+// Admin Product Tags & Category Tag Assignments
+export function useAdminProductTags(status?: ProductTagStatus) {
+  return useQuery({
+    queryKey: queryKeys.adminProductTags(status),
+    queryFn: () => productTagService.getProductTags(status),
+  });
+}
+
+export function useAdminProductTagDetail(
+  id: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminProductTagDetail(id || ""),
+    queryFn: () => productTagService.getProductTagById(id!),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+export function useAdminCategoryTagAssignments(
+  categoryId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminCategoryTagAssignments(categoryId || ""),
+    queryFn: () => productTagService.getCategoryTagAssignments(categoryId!),
+    enabled: Boolean(categoryId) && enabled,
+  });
+}
+
+export function useAdminProductTagMutations() {
+  const qc = useQueryClient();
+  const invalidateTags = (tagId?: string) => {
+    qc.invalidateQueries({ queryKey: ["adminProductTags"] });
+    if (tagId) {
+      qc.invalidateQueries({
+        queryKey: queryKeys.adminProductTagDetail(tagId),
+      });
+    } else {
+      qc.invalidateQueries({ queryKey: ["adminProductTagDetail"] });
+    }
+    qc.invalidateQueries({ queryKey: ["adminCategoryTagAssignments"] });
+  };
+
+  return {
+    createTag: useMutation({
+      mutationFn: (dto: CreateProductTagDto) =>
+        productTagService.createProductTag(dto),
+      onSuccess: () => invalidateTags(),
+    }),
+    createBulkTags: useMutation({
+      mutationFn: (dto: CreateBulkProductTagsDto) =>
+        productTagService.createBulkProductTags(dto),
+      onSuccess: () => invalidateTags(),
+    }),
+    updateTag: useMutation({
+      mutationFn: ({ id, dto }: { id: string; dto: UpdateProductTagDto }) =>
+        productTagService.updateProductTag(id, dto),
+      onSuccess: (_res, vars) => invalidateTags(vars.id),
+    }),
+    updateTagStatus: useMutation({
+      mutationFn: ({ id, status }: { id: string; status: ProductTagStatus }) =>
+        productTagService.updateProductTagStatus(id, status),
+      onSuccess: (_res, vars) => invalidateTags(vars.id),
+    }),
+    updateCategoryAssignments: useMutation({
+      mutationFn: ({
+        categoryId,
+        dto,
+      }: {
+        categoryId: string;
+        dto: UpdateCategoryProductTagsDto;
+      }) => productTagService.updateCategoryTagAssignments(categoryId, dto),
+      onSuccess: (_res, vars) => {
+        qc.invalidateQueries({
+          queryKey: queryKeys.adminCategoryTagAssignments(vars.categoryId),
+        });
+      },
     }),
   };
 }

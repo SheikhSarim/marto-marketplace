@@ -270,3 +270,15 @@ export const updateCustomerStatusSchema = z.object({
     "REMOVED",
   ]),
 });
+
+export const productTagSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Tag name is required.")
+    .max(100, "Tag name must be 100 characters or fewer."),
+});
+
+export const updateProductTagStatusSchema = z.object({
+  status: z.enum(["ACTIVE", "DISABLED", "REMOVED"]),
+});
