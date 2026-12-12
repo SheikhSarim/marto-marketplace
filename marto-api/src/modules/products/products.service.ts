@@ -281,7 +281,12 @@ export class ProductsService {
     tagIds: string[],
   ): Promise<void> {
     const uniqueTagIds = [...new Set(tagIds)];
-
+    
+    if (uniqueTagIds.length > 5) {
+      throw new BadRequestException(
+        'You can select a maximum of 5 product tags.',
+      );
+    }
     const selectedTagRepository = manager.getRepository(ProductSelectedTag);
 
     if (uniqueTagIds.length > 0) {
@@ -531,6 +536,10 @@ export class ProductsService {
     shopId: string,
     dto: CreateProductDto,
   ) {
+    if (!dto.tagIds || dto.tagIds.length < 1) {
+      throw new BadRequestException('Please select at least one product tag.');
+    }
+
     const { seller, shop } = await this.getSellerShop(userId, shopId);
 
     const sku = await this.generateUniqueSku(shopId, dto.name);

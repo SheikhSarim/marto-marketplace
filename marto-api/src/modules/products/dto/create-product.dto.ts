@@ -128,8 +128,20 @@ export class CreateProductDto {
   // @IsString({ each: true })
   // @MaxLength(50, { each: true })
   // tags?: string[];
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    example: [
+      '550e8400-e29b-41d4-a716-446655440000',
+      '6ba7b810-9dad-41d1-80b4-00c04fd430c8',
+    ],
+    description: 'Optional tag IDs. Maximum 5 unique UUID v4 values.',
+    maxItems: 5,
+    uniqueItems: true,
+  })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(5)
   @ArrayUnique()
   @IsUUID('4', { each: true })
   tagIds?: string[];

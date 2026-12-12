@@ -8,6 +8,7 @@ import { Category } from '../categories/entities/category.entity';
 
 import { ProductTagsController } from './product-tag.controller';
 import { ProductTagsService } from './product-tags.service';
+import { SellerProductTagsController } from './seller-product-tags.controller';
 
 @Module({
   imports: [
@@ -18,7 +19,7 @@ import { ProductTagsService } from './product-tags.service';
       Category,
     ]),
   ],
-  controllers: [ProductTagsController],
+  controllers: [ProductTagsController, SellerProductTagsController],
   providers: [ProductTagsService],
   exports: [TypeOrmModule, ProductTagsService],
 })

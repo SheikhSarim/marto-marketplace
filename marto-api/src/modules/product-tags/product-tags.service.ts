@@ -373,4 +373,64 @@ export class ProductTagsService {
       data: updatedTag,
     };
   }
+
+  async findAvailableTagsForSeller(categoryId: string) {
+    const category = await this.dataSource
+      .getRepository(Category)
+      .createQueryBuilder('category')
+      .where('category.id = :categoryId', { categoryId })
+      .andWhere('category.scope = :scope', {
+        scope: ProductCategoryScope.PLATFORM,
+      })
+      .andWhere('category.status = :status', {
+        status: CategoryStatus.ACTIVE,
+      })
+      .andWhere('category.shop_id IS NULL')
+      .getOne();
+
+    if (!category) {
+      throw new NotFoundException('Active platform category not found.');
+    }
+
+    const [assignments, totalAvailable] = await this.dataSource
+      .getRepository(CategoryTag)
+      .createQueryBuilder('categoryTag')
+      .innerJoinAndSelect('categoryTag.tag', 'tag')
+      .where('categoryTag.category_id = :categoryId', {
+        categoryId,
+      })
+      .andWhere('tag.status = :tagStatus', {
+        tagStatus: ProductTagStatus.ACTIVE,
+      })
+      .orderBy('categoryTag.created_at', 'ASC')
+      .addOrderBy('tag.name', 'ASC')
+      .take(12)
+      .getManyAndCount();
+
+    const tags = assignments.map(({ tag }) => ({
+      id: tag.id,
+      name: tag.name,
+      slug: tag.slug,
+    }));
+
+    return {
+      success: true,
+      message: 'Available product tags fetched successfully.',
+      data: {
+        category: {
+          id: category.id,
+          name: category.name,
+          slug: category.slug,
+        },
+        tags,
+        totalAvailable,
+        returnedCount: tags.length,
+        initialVisibleCount: 5,
+        maxSelectable: 5,
+        maxAvailable: 12,
+        hasMore: tags.length > 5,
+        hasMoreBeyondLimit: totalAvailable > 12,
+      },
+    };
+  }
 }
