@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
@@ -92,6 +92,7 @@ export function SellerProductsManager({
     reset,
     watch,
     setValue,
+    setError,
     clearErrors,
     getFieldState,
     formState: { errors, isSubmitting },
@@ -122,6 +123,7 @@ export function SellerProductsManager({
     data: availableTagsRes,
     isLoading: availableTagsLoading,
     isFetching: availableTagsFetching,
+    isPlaceholderData,
     error: availableTagsError,
     refetch: refetchAvailableTags,
   } = useSellerAvailableCategoryTags(
@@ -129,22 +131,28 @@ export function SellerProductsManager({
     formOpen && Boolean(selectedCategoryId),
   );
 
-  const isTagsLoading =
+  // Previous category's placeholder tags must not count as loaded
+  const isFetchingTags =
     Boolean(selectedCategoryId) &&
-    (availableTagsLoading || availableTagsFetching);
+    (availableTagsLoading ||
+      isPlaceholderData ||
+      (availableTagsFetching && !availableTagsRes));
+
+  // Ignore background refetch errors when cached data exists
   const availableTagsErrorMessage =
-    selectedCategoryId && !isTagsLoading && availableTagsError
+    selectedCategoryId &&
+    !isFetchingTags &&
+    !availableTagsRes &&
+    availableTagsError
       ? availableTagsError instanceof Error
         ? availableTagsError.message
         : "Failed to load category tags."
       : null;
-  const isTagsReady =
-    Boolean(selectedCategoryId) &&
-    !isTagsLoading &&
-    !availableTagsError &&
-    Boolean(availableTagsRes);
 
-  // Hard cap at 12 tags total per API contract; show top 5 initially unless expanded
+  const isTagsReady =
+    Boolean(selectedCategoryId) && !isFetchingTags && Boolean(availableTagsRes);
+
+  // Cap the pool at 12; show top 5 unless expanded
   const cappedAvailableTags = useMemo(
     () => (availableTagsRes?.data || []).slice(0, 12),
     [availableTagsRes?.data],
@@ -166,45 +174,50 @@ export function SellerProductsManager({
     return map;
   }, [cappedAvailableTags]);
 
+  // Keep selected tagIds aligned with the category's available tags
+  const validSelectedTagIds = useMemo(() => {
+    if (!isTagsReady) return selectedTagIds;
+    return Array.from(
+      new Set(selectedTagIds.filter((id) => availableTagMap.has(id))),
+    ).slice(0, 5);
+  }, [isTagsReady, selectedTagIds, availableTagMap]);
+
+  const selectedTagKey = selectedTagIds.join(",");
+  const validSelectedTagKey = validSelectedTagIds.join(",");
+  const isTagSelectionMissing =
+    hasAvailableTags && validSelectedTagIds.length === 0;
+
   const hiddenSelectedTags = useMemo(() => {
     if (showAllTags) return [];
     const visibleIds = new Set(visibleTags.map((t) => t.id));
-    return selectedTagIds
+    return validSelectedTagIds
       .filter((id) => !visibleIds.has(id) && availableTagMap.has(id))
       .map((id) => availableTagMap.get(id)!);
-  }, [showAllTags, visibleTags, selectedTagIds, availableTagMap]);
+  }, [showAllTags, visibleTags, validSelectedTagIds, availableTagMap]);
 
-  const unavailableSelectedTags = useMemo(() => {
-    if (!hasAvailableTags) {
-      return [];
-    }
-    const existingTagMeta = new Map(
-      (editingProduct?.productTags || []).map((t) => [t.id, t.name]),
-    );
-    return selectedTagIds
-      .filter((id) => !availableTagMap.has(id))
-      .map((id) => ({
-        id,
-        name: existingTagMeta.get(id) || "Unavailable tag",
-      }));
-  }, [
-    hasAvailableTags,
-    selectedTagIds,
-    availableTagMap,
-    editingProduct?.productTags,
-  ]);
-
-  // Keep tagIds empty and clear min-tag validation whenever selected category has 0 active tags
+  // Prune tags not valid in the selected category and re-evaluate validation
   useEffect(() => {
-    if (hasNoAvailableTags) {
-      if (selectedTagIds.length > 0) {
-        setValue("tagIds", [], { shouldValidate: false, shouldDirty: false });
-      }
+    if (!isTagsReady) return;
+    if (selectedTagKey !== validSelectedTagKey) {
+      const next = validSelectedTagKey ? validSelectedTagKey.split(",") : [];
+      setValue("tagIds", next, {
+        shouldValidate: false,
+        shouldDirty: getFieldState("primary_category_id").isDirty,
+      });
+    }
+    if (hasNoAvailableTags || validSelectedTagKey.length > 0) {
       clearErrors("tagIds");
     }
-  }, [hasNoAvailableTags, selectedTagIds.length, setValue, clearErrors]);
+  }, [
+    isTagsReady,
+    hasNoAvailableTags,
+    selectedTagKey,
+    validSelectedTagKey,
+    setValue,
+    clearErrors,
+    getFieldState,
+  ]);
 
-  // Surface category-tags fetch failures via toast without triggering during loading
   useEffect(() => {
     if (formOpen && selectedCategoryId && availableTagsErrorMessage) {
       toast.error(availableTagsErrorMessage);
@@ -219,7 +232,7 @@ export function SellerProductsManager({
     return Array.from(new Set(source.filter(Boolean))).slice(0, 5);
   };
 
-  // Load requested product when entering in edit mode directly via route
+  // Load requested product when entering edit mode via route
   useEffect(() => {
     if (initialMode !== "edit" || !editProductId || !shopId) return;
     productService
@@ -264,18 +277,18 @@ export function SellerProductsManager({
       primary_category_id:
         product.primary_category_id || product.categoryId || "",
       shop_category_ids: product.shop_category_ids || [],
-      price: product.price,
+      price: Number(product.price),
       discount_type: product.discount_type || "NONE",
-      discount_value: product.discount_value || 0,
-      stock_quantity: product.stock,
-      low_stock_threshold: product.low_stock_threshold ?? 5,
-      weight: product.weightKg,
+      discount_value: Number(product.discount_value) || 0,
+      stock_quantity: Number(product.stock ?? 0),
+      low_stock_threshold: Number(product.low_stock_threshold ?? 5),
+      weight: Number(product.weightKg) || undefined,
       is_prepaid_only: Boolean(product.is_prepaid_only),
       tagIds: initialTagIds,
     });
     setFormOpen(true);
 
-    // Ensure full product tags/images are hydrated from detail endpoint if list row omitted them
+    // Hydrate tags/images from the detail endpoint if the list row omitted them
     if (!skipDetailRefresh && shopId) {
       productService
         .getSellerShopProductById(shopId, product.id)
@@ -295,42 +308,62 @@ export function SellerProductsManager({
           }
         })
         .catch(() => {
-          // Keep initial row data silently if detail refresh fails
+          // Keep row data if detail refresh fails
         });
     }
   };
 
   const handleToggleTag = (tagId: string) => {
-    const isSelected = selectedTagIds.includes(tagId);
+    const isSelected = validSelectedTagIds.includes(tagId);
     if (isSelected) {
-      const next = selectedTagIds.filter((id) => id !== tagId);
+      const next = validSelectedTagIds.filter((id) => id !== tagId);
       setValue("tagIds", next, { shouldValidate: true, shouldDirty: true });
+      if (hasAvailableTags && next.length === 0) {
+        setError("tagIds", {
+          type: "manual",
+          message: "Select at least 1 product tag.",
+        });
+      }
       return;
     }
-    if (selectedTagIds.length >= 5) {
+    if (validSelectedTagIds.length >= 5) {
       toast.error("You can select up to 5 tags per product.");
       return;
     }
-    const next = [...selectedTagIds, tagId];
+    const next = [...validSelectedTagIds, tagId];
     setValue("tagIds", next, { shouldValidate: true, shouldDirty: true });
+    clearErrors("tagIds");
+  };
+
+  // Show validation failures that have no visible field error
+  const onInvalid = (formErrors: FieldErrors<ProductFormValues>) => {
+    const [field, fieldError] = Object.entries(formErrors)[0];
+    console.warn("Product form validation failed:", formErrors);
+    toast.error(`${field}: ${fieldError?.message ?? "Invalid value"}`);
   };
 
   const onSubmit = async (values: ProductFormValues) => {
-    if (isTagsLoading) {
+    if (isFetchingTags) {
       toast.error("Please wait while tags for this category finish loading.");
       return;
     }
-    if (availableTagsErrorMessage) {
-      toast.error(availableTagsErrorMessage);
-      return;
-    }
-    if (hasNoAvailableTags) {
-      toast.error("No active product tags are assigned to this category yet.");
-      return;
-    }
 
-    const uniqueTagIds = Array.from(new Set(values.tagIds)).slice(0, 5);
-    if (uniqueTagIds.length < 1) {
+    const finalTagIds = hasNoAvailableTags
+      ? []
+      : Array.from(
+          new Set(
+            (isTagsReady
+              ? values.tagIds.filter((id) => availableTagMap.has(id))
+              : values.tagIds
+            ).filter(Boolean),
+          ),
+        ).slice(0, 5);
+
+    if (hasAvailableTags && finalTagIds.length < 1) {
+      setError("tagIds", {
+        type: "manual",
+        message: "Select at least 1 product tag.",
+      });
       toast.error("Select at least 1 product tag before saving.");
       return;
     }
@@ -352,7 +385,7 @@ export function SellerProductsManager({
         low_stock_threshold: values.low_stock_threshold,
         weight: values.weight,
         is_prepaid_only: values.is_prepaid_only,
-        tagIds: uniqueTagIds,
+        tagIds: finalTagIds,
       };
 
       if (editingProduct) {
@@ -481,6 +514,7 @@ export function SellerProductsManager({
       );
     }
   };
+
 
   const products = productsRes?.data || [];
   const meta = productsRes?.meta;
@@ -618,28 +652,13 @@ export function SellerProductsManager({
       {/* Product Create/Edit Modal */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-surface-midnight/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-surface-midnight/60 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setFormOpen(false);
-          }}
         >
-          <div
-            className="
-        w-full max-w-2xl
-        max-h-[92vh] sm:max-h-[90vh]
-        flex flex-col
-        rounded-2xl sm:rounded-3xl
-        border border-border-slate
-        bg-surface-card
-        shadow-[var(--shadow-level-3)]
-        overflow-hidden
-      "
-          >
-            {/* Sticky Header */}
-            <div className="flex items-center justify-between gap-3 px-5 sm:px-7 py-4 border-b border-border-slate shrink-0 bg-surface-card">
-              <h2 className="font-display font-bold text-lg sm:text-xl text-on-surface truncate">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border-slate bg-surface-card p-6 sm:p-8 shadow-[var(--shadow-level-3)] space-y-6">
+            <div className="flex items-center justify-between border-b border-border-slate pb-3">
+              <h2 className="font-display font-bold text-xl text-on-surface">
                 {editingProduct
                   ? `Edit: ${editingProduct.name}`
                   : "Create New Product"}
@@ -647,486 +666,427 @@ export function SellerProductsManager({
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="p-2 rounded-xl text-text-muted hover:text-on-surface hover:bg-surface-page transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-text-muted hover:text-on-surface cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Scrollable Body */}
-            {/* Scrollable Body */}
-            <div
-              className="
-    flex-1 min-h-0 overflow-y-auto
-    overscroll-contain
-    px-5 sm:px-7 py-5
-    space-y-6
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="text-xs font-semibold text-on-surface">
+                    Product Name *
+                  </label>
+                  <Input {...register("name")} placeholder="Product title" />
+                  {errors.name && (
+                    <p className="text-xs text-status-danger">
+                      {errors.name.message}
+                    </p>
+                  )}
+                </div>
 
-    [scrollbar-width:thin]
-    [scrollbar-color:var(--color-primary)_transparent]
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-on-surface">
+                    Product Category *
+                  </label>
+                  <select
+                    {...register("primary_category_id", {
+                      onChange: () => {
+                        clearErrors("tagIds");
+                        setShowAllTags(false);
+                      },
+                    })}
+                    className="w-full h-11 px-3 rounded-lg border border-border-slate bg-surface-card text-sm text-on-surface focus:outline-none focus:border-primary-container"
+                  >
+                    <option value="">Select platform category</option>
+                    {primaryCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.primary_category_id && (
+                    <p className="text-xs text-status-danger">
+                      {errors.primary_category_id.message}
+                    </p>
+                  )}
+                </div>
 
-    [&::-webkit-scrollbar]:w-[6px]
-    [&::-webkit-scrollbar-track]:bg-transparent
-    [&::-webkit-scrollbar-thumb]:rounded-full
-    [&::-webkit-scrollbar-thumb]:bg-primary/30
-    [&::-webkit-scrollbar-thumb:hover]:bg-primary/70
-  "
-            >
-              <form
-                id="product-form"
-                onSubmit={handleSubmit(onSubmit)}
-                className="space-y-5"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Product Name */}
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <label className="text-xs font-semibold text-on-surface">
-                      Product Name *
-                    </label>
-                    <Input {...register("name")} placeholder="Product title" />
-                    {errors.name && (
-                      <p className="text-xs text-status-danger">
-                        {errors.name.message}
-                      </p>
-                    )}
-                  </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-on-surface">
+                    Brand
+                  </label>
+                  <Input
+                    {...register("brand")}
+                    placeholder="Optional brand name"
+                  />
+                </div>
 
-                  {/* Category */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-on-surface">
+                    Base Price (PKR) *
+                  </label>
+                  <Input
+                    type="number"
+                    step="1"
+                    min={1}
+                    {...register("price", { valueAsNumber: true })}
+                  />
+                  {errors.price && (
+                    <p className="text-xs text-status-danger">
+                      {errors.price.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-on-surface">
+                    Stock Quantity *
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    {...register("stock_quantity", { valueAsNumber: true })}
+                  />
+                  {errors.stock_quantity && (
+                    <p className="text-xs text-status-danger">
+                      {errors.stock_quantity.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-on-surface">
+                    Discount Type
+                  </label>
+                  <select
+                    {...register("discount_type")}
+                    className="w-full h-11 px-3 rounded-lg border border-border-slate bg-surface-card text-sm text-on-surface"
+                  >
+                    <option value="NONE">No Discount</option>
+                    <option value="PERCENTAGE">Percentage (%)</option>
+                    <option value="FIXED">Fixed Amount (PKR)</option>
+                  </select>
+                </div>
+
+                {discountType !== "NONE" && (
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-on-surface">
-                      Product Category *
-                    </label>
-                    <select
-                      {...register("primary_category_id", {
-                        onChange: () => {
-                          setValue("tagIds", [], {
-                            shouldValidate: false,
-                            shouldDirty: true,
-                          });
-                          clearErrors("tagIds");
-                          setShowAllTags(false);
-                        },
-                      })}
-                      className="w-full h-11 px-3 rounded-lg border border-border-slate bg-surface-card text-sm text-on-surface focus:outline-none focus:border-primary-container"
-                    >
-                      <option value="">Select platform category</option>
-                      {primaryCategories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                    {errors.primary_category_id && (
-                      <p className="text-xs text-status-danger">
-                        {errors.primary_category_id.message}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Brand */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-on-surface">
-                      Brand
-                    </label>
-                    <Input
-                      {...register("brand")}
-                      placeholder="Optional brand name"
-                    />
-                  </div>
-
-                  {/* Price */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-on-surface">
-                      Base Price (PKR) *
-                    </label>
-                    <Input
-                      type="number"
-                      step="1"
-                      min={1}
-                      {...register("price", { valueAsNumber: true })}
-                    />
-                    {errors.price && (
-                      <p className="text-xs text-status-danger">
-                        {errors.price.message}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Stock */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-on-surface">
-                      Stock Quantity *
+                      Discount Value
                     </label>
                     <Input
                       type="number"
                       min={0}
-                      {...register("stock_quantity", { valueAsNumber: true })}
-                    />
-                    {errors.stock_quantity && (
-                      <p className="text-xs text-status-danger">
-                        {errors.stock_quantity.message}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Discount Type */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-on-surface">
-                      Discount Type
-                    </label>
-                    <select
-                      {...register("discount_type")}
-                      className="w-full h-11 px-3 rounded-lg border border-border-slate bg-surface-card text-sm text-on-surface"
-                    >
-                      <option value="NONE">No Discount</option>
-                      <option value="PERCENTAGE">Percentage (%)</option>
-                      <option value="FIXED">Fixed Amount (PKR)</option>
-                    </select>
-                  </div>
-
-                  {discountType !== "NONE" && (
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-on-surface">
-                        Discount Value
-                      </label>
-                      <Input
-                        type="number"
-                        min={0}
-                        {...register("discount_value", { valueAsNumber: true })}
-                      />
-                    </div>
-                  )}
-
-                  {/* Description */}
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <label className="text-xs font-semibold text-on-surface">
-                      Description
-                    </label>
-                    <textarea
-                      {...register("description")}
-                      rows={3}
-                      className="w-full rounded-lg border border-border-slate bg-surface-card px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary-container resize-none"
+                      {...register("discount_value", { valueAsNumber: true })}
                     />
                   </div>
+                )}
 
-                  {/* Product Tags */}
-                  <div className="space-y-2.5 sm:col-span-2 rounded-2xl border border-border-slate bg-surface-page/60 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Tags className="w-4 h-4 text-primary" />
-                        <label className="text-xs font-semibold text-on-surface">
-                          Product Tags *
-                        </label>
-                      </div>
-                      {hasAvailableTags && (
-                        <span
-                          className={`text-xs font-semibold tabular-nums ${
-                            selectedTagIds.length >= 1
-                              ? "text-primary"
-                              : "text-text-muted"
-                          }`}
-                        >
-                          Selected: {selectedTagIds.length} / 5 (min 1)
-                        </span>
-                      )}
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="text-xs font-semibold text-on-surface">
+                    Description
+                  </label>
+                  <textarea
+                    {...register("description")}
+                    rows={3}
+                    className="w-full rounded-lg border border-border-slate bg-surface-card px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary-container"
+                  />
+                </div>
+
+                {/* Dynamic Category -> Product Tags Selector (optional if 0 active tags, 1-5 required if > 0) */}
+                <div className="space-y-2.5 sm:col-span-2 rounded-2xl border border-border-slate bg-surface-page/60 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Tags className="w-4 h-4 text-primary" />
+                      <label className="text-xs font-semibold text-on-surface">
+                        Product Tags {hasAvailableTags ? "*" : ""}
+                      </label>
                     </div>
-
-                    {!selectedCategoryId ? (
-                      <div className="rounded-xl border border-dashed border-border-slate bg-surface-card/70 px-4 py-3 text-xs text-text-muted">
-                        Please select Product Category
-                      </div>
-                    ) : isTagsLoading ? (
-                      <div className="flex items-center gap-2 py-2 text-xs text-text-muted">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
-                        <span>Loading tags for selected category...</span>
-                      </div>
-                    ) : availableTagsErrorMessage ? (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-status-danger/30 bg-status-danger/5 px-3.5 py-2.5 text-xs text-status-danger">
-                        <span className="inline-flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>{availableTagsErrorMessage}</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => refetchAvailableTags()}
-                          className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                          <span>Retry</span>
-                        </button>
-                      </div>
-                    ) : hasNoAvailableTags ? (
-                      <div className="rounded-xl border border-dashed border-border-slate bg-surface-card/70 px-4 py-3 space-y-1 text-xs">
-                        <p className="font-semibold text-on-surface">
-                          No active product tags are assigned to this category
-                          yet.
-                        </p>
-                        <p className="text-text-muted">
-                          A Super Admin needs to assign active tags to this
-                          category before products can be created under it.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-2.5">
-                        <div className="flex flex-wrap gap-2">
-                          {visibleTags.map((tag) => {
-                            const isSelected = selectedTagIds.includes(tag.id);
-                            const isLimitReached =
-                              !isSelected && selectedTagIds.length >= 5;
-                            return (
-                              <button
-                                key={tag.id}
-                                type="button"
-                                disabled={isLimitReached}
-                                onClick={() => handleToggleTag(tag.id)}
-                                aria-pressed={isSelected}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                                  isSelected
-                                    ? "bg-primary-container text-on-primary border-primary-container cursor-pointer"
-                                    : isLimitReached
-                                      ? "bg-surface-container-low text-text-muted border-border-slate opacity-50 cursor-not-allowed"
-                                      : "bg-surface-card text-on-surface border-border-slate hover:border-primary cursor-pointer"
-                                }`}
-                              >
-                                {isSelected && (
-                                  <Check className="w-3 h-3 shrink-0" />
-                                )}
-                                <span>{tag.name}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {hiddenSelectedTags.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-text-muted">
-                            <span>Also selected:</span>
-                            {hiddenSelectedTags.map((tag) => (
-                              <button
-                                key={tag.id}
-                                type="button"
-                                onClick={() => handleToggleTag(tag.id)}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-container/15 text-primary font-medium cursor-pointer hover:bg-primary-container/25"
-                              >
-                                <span>{tag.name}</span>
-                                <X className="w-2.5 h-2.5" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {unavailableSelectedTags.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
-                            <span>
-                              Unavailable for current category (click to
-                              remove):
-                            </span>
-                            {unavailableSelectedTags.map((tag) => (
-                              <button
-                                key={tag.id}
-                                type="button"
-                                onClick={() => handleToggleTag(tag.id)}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 font-medium cursor-pointer hover:bg-amber-500/30"
-                              >
-                                <span>{tag.name}</span>
-                                <X className="w-2.5 h-2.5" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {hasMoreTags && (
-                          <div>
-                            <button
-                              type="button"
-                              onClick={() => setShowAllTags((prev) => !prev)}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
-                            >
-                              {showAllTags ? (
-                                <>
-                                  <span>Show Less</span>
-                                  <ChevronUp className="w-3.5 h-3.5" />
-                                </>
-                              ) : (
-                                <>
-                                  <span>
-                                    View More ({cappedAvailableTags.length - 5}{" "}
-                                    more)
-                                  </span>
-                                  <ChevronDown className="w-3.5 h-3.5" />
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {hasAvailableTags && errors.tagIds && (
-                      <p className="text-xs text-status-danger">
-                        {errors.tagIds.message ||
-                          "Select between 1 and 5 product tags."}
-                      </p>
+                    {hasAvailableTags && (
+                      <span
+                        className={`text-xs font-semibold tabular-nums ${
+                          validSelectedTagIds.length >= 1
+                            ? "text-primary"
+                            : "text-text-muted"
+                        }`}
+                      >
+                        Selected: {validSelectedTagIds.length} / 5 (min 1)
+                      </span>
                     )}
                   </div>
 
-                  {/* Shop Collections */}
-                  {shopCollections.length > 0 && (
-                    <div className="space-y-2 sm:col-span-2">
-                      <label className="text-xs font-semibold text-on-surface">
-                        Shop Collections
-                      </label>
+                  {!selectedCategoryId ? (
+                    <div className="rounded-xl border border-dashed border-border-slate bg-surface-card/70 px-4 py-3 text-xs text-text-muted">
+                      Please select Product Category
+                    </div>
+                  ) : isFetchingTags ? (
+                    <div className="flex items-center gap-2 py-2 text-xs text-text-muted">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                      <span>Loading tags for selected category...</span>
+                    </div>
+                  ) : availableTagsErrorMessage ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-status-danger/30 bg-status-danger/5 px-3.5 py-2.5 text-xs text-status-danger">
+                      <span className="inline-flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{availableTagsErrorMessage}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => refetchAvailableTags()}
+                        className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Retry</span>
+                      </button>
+                    </div>
+                  ) : hasNoAvailableTags ? (
+                    <div className="rounded-xl border border-dashed border-border-slate bg-surface-card/70 px-4 py-3 space-y-1 text-xs">
+                      <p className="font-semibold text-on-surface">
+                        No product tags are currently assigned to this category.
+                      </p>
+                      <p className="text-text-muted">
+                        Tags are optional for this category—you can still create
+                        or save this product without selecting tags.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
                       <div className="flex flex-wrap gap-2">
-                        {shopCollections.map((col) => {
-                          const checked = selectedCollectionIds.includes(
-                            col.id,
+                        {visibleTags.map((tag) => {
+                          const isSelected = validSelectedTagIds.includes(
+                            tag.id,
                           );
+                          const isLimitReached =
+                            !isSelected && validSelectedTagIds.length >= 5;
                           return (
                             <button
-                              key={col.id}
+                              key={tag.id}
                               type="button"
-                              onClick={() => {
-                                const next = checked
-                                  ? selectedCollectionIds.filter(
-                                      (id) => id !== col.id,
-                                    )
-                                  : [...selectedCollectionIds, col.id];
-                                setValue("shop_category_ids", next);
-                              }}
-                              className={`px-3 py-1 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
-                                checked
-                                  ? "bg-primary-container text-on-primary border-primary-container"
-                                  : "bg-surface-page text-on-surface border-border-slate"
+                              disabled={isLimitReached}
+                              onClick={() => handleToggleTag(tag.id)}
+                              aria-pressed={isSelected}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                                isSelected
+                                  ? "bg-primary-container text-on-primary border-primary-container cursor-pointer"
+                                  : isLimitReached
+                                    ? "bg-surface-container-low text-text-muted border-border-slate opacity-50 cursor-not-allowed"
+                                    : "bg-surface-card text-on-surface border-border-slate hover:border-primary cursor-pointer"
                               }`}
                             >
-                              {col.name}
+                              {isSelected && (
+                                <Check className="w-3 h-3 shrink-0" />
+                              )}
+                              <span>{tag.name}</span>
                             </button>
                           );
                         })}
                       </div>
+
+                      {hiddenSelectedTags.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-text-muted">
+                          <span>Also selected:</span>
+                          {hiddenSelectedTags.map((tag) => (
+                            <button
+                              key={tag.id}
+                              type="button"
+                              onClick={() => handleToggleTag(tag.id)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-container/15 text-primary font-medium cursor-pointer hover:bg-primary-container/25"
+                            >
+                              <span>{tag.name}</span>
+                              <X className="w-2.5 h-2.5" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {hasMoreTags && (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => setShowAllTags((prev) => !prev)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                          >
+                            {showAllTags ? (
+                              <>
+                                <span>Show Less</span>
+                                <ChevronUp className="w-3.5 h-3.5" />
+                              </>
+                            ) : (
+                              <>
+                                <span>
+                                  View More ({cappedAvailableTags.length - 5}{" "}
+                                  more)
+                                </span>
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 
-                  {/* Prepaid Only */}
-                  <label className="sm:col-span-2 inline-flex items-center gap-2 text-xs font-medium text-on-surface cursor-pointer">
-                    <input
-                      type="checkbox"
-                      {...register("is_prepaid_only")}
-                      className="rounded"
-                    />
-                    <span>
-                      Require prepaid payment (disable Cash on Delivery for this
-                      item)
-                    </span>
-                  </label>
-                </div>
-              </form>
-
-              {/* Product Gallery (only when editing) */}
-              {editingProduct && (
-                <div className="border-t border-border-slate pt-5 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h3 className="font-display font-semibold text-sm text-on-surface">
-                        Product Gallery (
-                        {editingProduct.productImages?.length || 0}/8)
-                      </h3>
-                      <p className="text-xs text-text-muted">
-                        JPEG, PNG, or WebP up to 5 MB each.
+                  {hasAvailableTags &&
+                    (isTagSelectionMissing || errors.tagIds) && (
+                      <p className="text-xs text-status-danger">
+                        {errors.tagIds?.message ||
+                          "Select at least 1 product tag."}
                       </p>
-                    </div>
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-page border border-border-slate hover:border-primary text-xs font-semibold text-on-surface cursor-pointer transition-colors">
-                      {uploadingImage ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
-                      ) : (
-                        <ImagePlus className="w-3.5 h-3.5 text-primary" />
-                      )}
-                      <span>Upload Images</span>
-                      <input
-                        type="file"
-                        multiple
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={handleUploadProductImages}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-
-                  {editingProduct.productImages &&
-                    editingProduct.productImages.length > 0 && (
-                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                        {editingProduct.productImages.map((img) => (
-                          <div
-                            key={img.id}
-                            className="relative aspect-square rounded-xl border border-border-slate bg-surface-container-low overflow-hidden group"
-                          >
-                            <SafeImage
-                              src={img.url}
-                              alt="Product image"
-                              fill
-                              sizes="140px"
-                            />
-                            <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-1 bg-surface-midnight/75 rounded-lg p-1 text-white">
-                              <button
-                                type="button"
-                                onClick={() => handleSetPrimary(img.id)}
-                                title={
-                                  img.is_primary
-                                    ? "Primary image"
-                                    : "Set as primary"
-                                }
-                                className="p-1 rounded hover:bg-white/15 cursor-pointer"
-                              >
-                                <Star
-                                  className={`w-3.5 h-3.5 ${
-                                    img.is_primary
-                                      ? "fill-amber-400 text-amber-400"
-                                      : "text-white"
-                                  }`}
-                                />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteImage(img.id)}
-                                aria-label="Delete image"
-                                className="p-1 rounded hover:bg-rose-500/40 text-rose-300 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
                     )}
                 </div>
-              )}
-            </div>
 
-            {/* Sticky Footer */}
-            <div className="flex items-center justify-end gap-2.5 px-5 sm:px-7 py-4 border-t border-border-slate bg-surface-card shrink-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setFormOpen(false)}
-              >
-                Close
-              </Button>
-              <Button
-                type="submit"
-                form="product-form"
-                variant="pill"
-                disabled={
-                  isSubmitting ||
-                  isTagsLoading ||
-                  Boolean(availableTagsErrorMessage) ||
-                  hasNoAvailableTags
-                }
-              >
-                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>
-                  {editingProduct ? "Save Changes" : "Create Product"}
-                </span>
-              </Button>
-            </div>
+                {shopCollections.length > 0 && (
+                  <div className="space-y-2 sm:col-span-2">
+                    <label className="text-xs font-semibold text-on-surface">
+                      Shop Collections
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {shopCollections.map((col) => {
+                        const checked = selectedCollectionIds.includes(col.id);
+                        return (
+                          <button
+                            key={col.id}
+                            type="button"
+                            onClick={() => {
+                              const next = checked
+                                ? selectedCollectionIds.filter(
+                                    (id) => id !== col.id,
+                                  )
+                                : [...selectedCollectionIds, col.id];
+                              setValue("shop_category_ids", next);
+                            }}
+                            className={`px-3 py-1 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
+                              checked
+                                ? "bg-primary-container text-on-primary border-primary-container"
+                                : "bg-surface-page text-on-surface border-border-slate"
+                            }`}
+                          >
+                            {col.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <label className="sm:col-span-2 inline-flex items-center gap-2 text-xs font-medium text-on-surface cursor-pointer">
+                  <input
+                    type="checkbox"
+                    {...register("is_prepaid_only")}
+                    className="rounded"
+                  />
+                  <span>
+                    Require prepaid payment (disable Cash on Delivery for this
+                    item)
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setFormOpen(false)}
+                >
+                  Close
+                </Button>
+                <Button
+                  type="submit"
+                  variant="pill"
+                  disabled={
+                    isSubmitting ||
+                    isFetchingTags ||
+                    Boolean(availableTagsErrorMessage) ||
+                    isTagSelectionMissing
+                  }
+                >
+                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>
+                    {editingProduct ? "Save Changes" : "Create Product"}
+                  </span>
+                </Button>
+              </div>
+            </form>
+
+            {/* Product Gallery Management (once product exists) */}
+            {editingProduct && (
+              <div className="border-t border-border-slate pt-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-display font-semibold text-sm text-on-surface">
+                      Product Gallery (
+                      {editingProduct.productImages?.length || 0}/8)
+                    </h3>
+                    <p className="text-xs text-text-muted">
+                      JPEG, PNG, or WebP up to 5 MB each.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-page border border-border-slate hover:border-primary text-xs font-semibold text-on-surface cursor-pointer">
+                    {uploadingImage ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                    ) : (
+                      <ImagePlus className="w-3.5 h-3.5 text-primary" />
+                    )}
+                    <span>Upload Images</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleUploadProductImages}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                {editingProduct.productImages &&
+                  editingProduct.productImages.length > 0 && (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                      {editingProduct.productImages.map((img) => (
+                        <div
+                          key={img.id}
+                          className="relative aspect-square rounded-xl border border-border-slate bg-surface-container-low overflow-hidden group"
+                        >
+                          <SafeImage
+                            src={img.url}
+                            alt="Product image"
+                            fill
+                            sizes="140px"
+                          />
+                          <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-1 bg-surface-midnight/75 rounded-lg p-1 text-white">
+                            <button
+                              type="button"
+                              onClick={() => handleSetPrimary(img.id)}
+                              title={
+                                img.is_primary
+                                  ? "Primary image"
+                                  : "Set as primary"
+                              }
+                              className="p-1 rounded hover:bg-white/15 cursor-pointer"
+                            >
+                              <Star
+                                className={`w-3.5 h-3.5 ${
+                                  img.is_primary
+                                    ? "fill-amber-400 text-amber-400"
+                                    : "text-white"
+                                }`}
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteImage(img.id)}
+                              aria-label="Delete image"
+                              className="p-1 rounded hover:bg-rose-500/40 text-rose-300 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+              </div>
+            )}
           </div>
         </div>
       )}

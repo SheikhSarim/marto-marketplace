@@ -137,8 +137,7 @@ export const productFormSchema = z.object({
   weight: z.number().min(0.01).optional(),
   is_prepaid_only: z.boolean(),
   tagIds: z
-    .array(z.string().uuid("Invalid product tag selected."))
-    .min(1, "Select at least 1 product tag.")
+    .array(z.string().min(1, "Invalid product tag selected."))
     .max(5, "You can select up to 5 product tags."),
 });
 
