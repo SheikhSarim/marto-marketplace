@@ -276,6 +276,8 @@ export interface Product {
   low_stock_threshold?: number;
   brand: string;
   tags: string[];
+  tagIds?: string[];
+  productTags?: ProductTag[];
   weightKg?: number;
   prepaidFlag?: boolean;
   is_prepaid_only?: boolean;

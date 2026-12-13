@@ -51,6 +51,8 @@ export const queryKeys = {
     ["sellerCollections", shopId, params] as const,
   sellerCollectionTree: (shopId: string) =>
     ["sellerCollectionTree", shopId] as const,
+  sellerAvailableCategoryTags: (categoryId: string) =>
+    ["sellerAvailableCategoryTags", categoryId] as const,
   adminSellers: (params?: Record<string, unknown>) =>
     ["adminSellers", params] as const,
   adminSellerDetail: (sellerId: string) =>
@@ -282,6 +284,18 @@ export function useSellerProducts(
     queryKey: queryKeys.sellerProducts(shopId || "", params),
     queryFn: () => productService.getSellerShopProducts(shopId!, params),
     enabled: Boolean(shopId),
+  });
+}
+
+export function useSellerAvailableCategoryTags(
+  categoryId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.sellerAvailableCategoryTags(categoryId || ""),
+    queryFn: () =>
+      productTagService.getSellerAvailableCategoryTags(categoryId!),
+    enabled: Boolean(categoryId) && enabled,
   });
 }
 

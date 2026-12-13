@@ -403,6 +403,13 @@ export const ENDPOINTS = {
     available: true,
     description: "Delete product image",
   },
+  SELLER_AVAILABLE_CATEGORY_TAGS: {
+    method: "GET",
+    path: "/seller/product-tags/categories/:categoryId/available",
+    available: true,
+    description:
+      "Get up to 12 active global product tags available for a selected platform category",
+  },
 
   // Admin Sellers & Shops
   ADMIN_SELLERS: {

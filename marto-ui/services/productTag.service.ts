@@ -265,4 +265,28 @@ export const productTagService = {
       data: extractTagList(response),
     };
   },
+
+  async getSellerAvailableCategoryTags(
+    categoryId: string
+  ): Promise<ApiResponse<ProductTag[]>> {
+    if (!ENDPOINTS.SELLER_AVAILABLE_CATEGORY_TAGS.available) {
+      throw new ApiNotAvailableError(
+        'SELLER_AVAILABLE_CATEGORY_TAGS',
+        ENDPOINTS.SELLER_AVAILABLE_CATEGORY_TAGS.method,
+        ENDPOINTS.SELLER_AVAILABLE_CATEGORY_TAGS.path
+      );
+    }
+    const response = await apiClient.get<unknown>(
+      `/seller/product-tags/categories/${encodeURIComponent(categoryId)}/available`
+    );
+    const rec = asRecord(response);
+    // Hard cap at 12 active tags per backend specification
+    const availableTags = extractTagList(response).slice(0, 12);
+    return {
+      success: typeof rec.success === 'boolean' ? rec.success : true,
+      statusCode: typeof rec.statusCode === 'number' ? rec.statusCode : 200,
+      message: extractMessage(response, 'Available category tags retrieved.'),
+      data: availableTags,
+    };
+  },
 };

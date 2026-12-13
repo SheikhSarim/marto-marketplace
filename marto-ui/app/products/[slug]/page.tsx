@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useState, useMemo } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import React, { useState, useMemo } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   Store,
@@ -13,22 +13,27 @@ import {
   Minus,
   CheckCircle2,
   AlertCircle,
-} from 'lucide-react';
-import { toast } from 'sonner';
-import { StorefrontShell } from '@/components/storefront/StorefrontShell';
-import { SafeImage } from '@/components/ui/SafeImage';
-import { PriceTag } from '@/components/ui/PriceTag';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { ErrorState } from '@/components/ui/ErrorState';
-import { FeatureUnavailable } from '@/components/ui/FeatureUnavailable';
-import { usePublicProduct } from '@/hooks/queries/useMarketplaceQueries';
-import { useCart } from '@/providers/CartContext';
+} from "lucide-react";
+import { toast } from "sonner";
+import { StorefrontShell } from "@/components/storefront/StorefrontShell";
+import { SafeImage } from "@/components/ui/SafeImage";
+import { PriceTag } from "@/components/ui/PriceTag";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
+import { usePublicProduct } from "@/hooks/queries/useMarketplaceQueries";
+import { useCart } from "@/providers/CartContext";
 
 export default function ProductDetailPage() {
   const params = useParams<{ slug: string }>();
-  const productId = params?.slug ? decodeURIComponent(params.slug) : '';
-  const { data: productRes, isLoading, error, refetch } = usePublicProduct(productId);
+  const productId = params?.slug ? decodeURIComponent(params.slug) : "";
+  const {
+    data: productRes,
+    isLoading,
+    error,
+    refetch,
+  } = usePublicProduct(productId);
   const { addToCart } = useCart();
 
   const product = productRes?.data;
@@ -43,14 +48,14 @@ export default function ProductDetailPage() {
     const added = addToCart(
       product,
       {
-        id: product.shopId || 'shop',
-        name: product.shopName || 'Verified Shop',
+        id: product.shopId || "shop",
+        name: product.shopName || "Verified Shop",
         city: product.shopCity,
       },
-      quantity
+      quantity,
     );
     if (added) {
-      toast.success('Added to bag', {
+      toast.success("Added to bag", {
         description: `${quantity} × ${product.name}`,
       });
     }
@@ -85,7 +90,7 @@ export default function ProductDetailPage() {
             message={
               error instanceof Error
                 ? error.message
-                : 'This product listing could not be loaded.'
+                : "This product listing could not be loaded."
             }
             onRetry={() => refetch()}
           />
@@ -94,13 +99,14 @@ export default function ProductDetailPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
               {/* Gallery */}
               <div className="lg:col-span-6 space-y-3">
-                <div className="relative aspect-square w-full rounded-3xl border border-border-slate bg-surface-card overflow-hidden shadow-[var(--shadow-level-1)]">
+                <div className="relative aspect-square w-full rounded-3xl border border-border-slate bg-white overflow-hidden shadow-[var(--shadow-level-1)]">
                   <SafeImage
                     src={activeImage}
                     alt={product.name}
                     fill
                     priority
                     sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-contain object-center p-6"
                   />
                 </div>
                 {images.length > 1 && (
@@ -110,13 +116,19 @@ export default function ProductDetailPage() {
                         key={`${imgUrl}_${idx}`}
                         type="button"
                         onClick={() => setSelectedImageIdx(idx)}
-                        className={`relative w-18 h-18 rounded-xl border overflow-hidden shrink-0 cursor-pointer transition-all ${
+                        className={`relative w-[72px] h-[72px] rounded-xl border overflow-hidden shrink-0 cursor-pointer transition-all bg-white ${
                           idx === selectedImageIdx
-                            ? 'border-primary ring-2 ring-primary/25'
-                            : 'border-border-slate opacity-80 hover:opacity-100'
+                            ? "border-primary ring-2 ring-primary/25"
+                            : "border-border-slate opacity-80 hover:opacity-100"
                         }`}
                       >
-                        <SafeImage src={imgUrl} alt={`${product.name} thumbnail ${idx + 1}`} fill sizes="72px" />
+                        <SafeImage
+                          src={imgUrl}
+                          alt={`${product.name} thumbnail ${idx + 1}`}
+                          fill
+                          sizes="72px"
+                          className="object-contain object-center p-1"
+                        />
                       </button>
                     ))}
                   </div>
@@ -161,7 +173,7 @@ export default function ProductDetailPage() {
 
                 {/* Stock Status */}
                 <div className="flex items-center gap-2 text-sm">
-                  {product.stock > 0 && product.status === 'ACTIVE' ? (
+                  {product.stock > 0 && product.status === "ACTIVE" ? (
                     <span className="inline-flex items-center gap-1.5 font-semibold text-status-success">
                       <CheckCircle2 className="w-4 h-4" />
                       <span>In Stock ({product.stock} available)</span>
@@ -177,7 +189,9 @@ export default function ProductDetailPage() {
                 {/* Quantity & Add to Cart */}
                 <div className="rounded-2xl border border-border-slate bg-surface-card p-5 space-y-4 shadow-[var(--shadow-level-1)]">
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-sm font-semibold text-on-surface">Quantity</span>
+                    <span className="text-sm font-semibold text-on-surface">
+                      Quantity
+                    </span>
                     <div className="inline-flex items-center rounded-xl border border-border-slate bg-surface-page">
                       <button
                         type="button"
@@ -193,10 +207,14 @@ export default function ProductDetailPage() {
                       </span>
                       <button
                         type="button"
-                        disabled={product.stock > 0 && quantity >= product.stock}
+                        disabled={
+                          product.stock > 0 && quantity >= product.stock
+                        }
                         onClick={() =>
                           setQuantity((q) =>
-                            product.stock > 0 ? Math.min(product.stock, q + 1) : q + 1
+                            product.stock > 0
+                              ? Math.min(product.stock, q + 1)
+                              : q + 1,
                           )
                         }
                         aria-label="Increase quantity"
@@ -211,7 +229,7 @@ export default function ProductDetailPage() {
                     type="button"
                     variant="pill"
                     size="lg"
-                    disabled={product.stock <= 0 || product.status !== 'ACTIVE'}
+                    disabled={product.stock <= 0 || product.status !== "ACTIVE"}
                     onClick={handleAddToCart}
                     className="w-full"
                   >
@@ -229,7 +247,7 @@ export default function ProductDetailPage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="font-display font-semibold text-base text-on-surface truncate">
-                          {product.shopName || 'Verified Shop'}
+                          {product.shopName || "Verified Shop"}
                         </span>
                         <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
                       </div>
@@ -238,14 +256,18 @@ export default function ProductDetailPage() {
                         <span>
                           {product.shopCity
                             ? `Dispatches from ${product.shopCity}`
-                            : 'Single-seller direct dispatch'}
+                            : "Single-seller direct dispatch"}
                         </span>
                       </p>
                     </div>
                   </div>
                   {product.shopId && (
                     <Link href={`/shops/${encodeURIComponent(product.shopId)}`}>
-                      <Button variant="outline" size="sm" className="rounded-full">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="rounded-full"
+                      >
                         Visit Shop
                       </Button>
                     </Link>
