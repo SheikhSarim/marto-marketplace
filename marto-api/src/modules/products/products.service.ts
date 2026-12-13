@@ -281,7 +281,7 @@ export class ProductsService {
     tagIds: string[],
   ): Promise<void> {
     const uniqueTagIds = [...new Set(tagIds)];
-    
+
     if (uniqueTagIds.length > 5) {
       throw new BadRequestException(
         'You can select a maximum of 5 product tags.',
@@ -536,10 +536,6 @@ export class ProductsService {
     shopId: string,
     dto: CreateProductDto,
   ) {
-    if (!dto.tagIds || dto.tagIds.length < 1) {
-      throw new BadRequestException('Please select at least one product tag.');
-    }
-
     const { seller, shop } = await this.getSellerShop(userId, shopId);
 
     const sku = await this.generateUniqueSku(shopId, dto.name);
@@ -547,6 +543,23 @@ export class ProductsService {
     const primaryCategory = await this.getPlatformCategory(
       dto.primary_category_id,
     );
+
+    // Tags are required only when the selected category has active tags.
+    const availableTagCount = await this.dataSource
+      .getRepository(CategoryTag)
+      .createQueryBuilder('categoryTag')
+      .innerJoin('categoryTag.tag', 'tag')
+      .where('categoryTag.category_id = :categoryId', {
+        categoryId: primaryCategory.id,
+      })
+      .andWhere('tag.status = :status', {
+        status: ProductTagStatus.ACTIVE,
+      })
+      .getCount();
+
+    if (availableTagCount > 0 && (!dto.tagIds || dto.tagIds.length === 0)) {
+      throw new BadRequestException('Please select at least one product tag.');
+    }
 
     const shopCategories = await this.getShopCategories(
       shopId,
@@ -733,11 +746,30 @@ export class ProductsService {
     const saved = await this.dataSource.transaction(async (manager) => {
       const productRepo = manager.getRepository(Product);
       const assignmentRepo = manager.getRepository(ProductShopCategory);
+      const categoryTagRepo = manager.getRepository(CategoryTag);
 
       await productRepo.save(product);
 
-      // If tagIds is provided, replace existing selections.
+      // Case 1: Seller explicitly submitted tagIds.
       if (dto.tagIds !== undefined) {
+        const availableTagCount = await categoryTagRepo
+          .createQueryBuilder('categoryTag')
+          .innerJoin('categoryTag.tag', 'tag')
+          .where('categoryTag.category_id = :categoryId', {
+            categoryId: primaryCategory.id,
+          })
+          .andWhere('tag.status = :status', {
+            status: ProductTagStatus.ACTIVE,
+          })
+          .getCount();
+
+        // Require at least one tag only if this category has active tags.
+        if (availableTagCount > 0 && dto.tagIds.length === 0) {
+          throw new BadRequestException(
+            'Please select at least one product tag.',
+          );
+        }
+
         await this.replaceProductTags(
           manager,
           product.id,
@@ -745,13 +777,31 @@ export class ProductsService {
           dto.tagIds,
         );
       }
-      // If category changes and tagIds is omitted,
-      // revalidate existing tags against the new category.
+      // Case 2: Category changed, but tagIds was omitted.
       else if (categoryChanged) {
         const existingTagIds = (product.selectedTags ?? []).map(
           (assignment) => assignment.tag_id,
         );
 
+        const availableTagCount = await categoryTagRepo
+          .createQueryBuilder('categoryTag')
+          .innerJoin('categoryTag.tag', 'tag')
+          .where('categoryTag.category_id = :categoryId', {
+            categoryId: primaryCategory.id,
+          })
+          .andWhere('tag.status = :status', {
+            status: ProductTagStatus.ACTIVE,
+          })
+          .getCount();
+
+        // If the new category has active tags, at least one selection is required.
+        if (availableTagCount > 0 && existingTagIds.length === 0) {
+          throw new BadRequestException(
+            'Please select at least one product tag for the selected category.',
+          );
+        }
+
+        // Revalidate old selections against the new category.
         await this.replaceProductTags(
           manager,
           product.id,
@@ -759,6 +809,8 @@ export class ProductsService {
           existingTagIds,
         );
       }
+      // Case 3: Same category and tagIds omitted.
+      // Keep the existing tag assignments unchanged.
 
       if (shopCategories !== undefined) {
         await assignmentRepo.delete({
