@@ -9,12 +9,14 @@ import { useCart } from "@/providers/CartContext";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { PriceTag } from "@/components/ui/PriceTag";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 interface ProductCardProps {
   product: Product;
+  className?: string;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, className }: ProductCardProps) {
   const { addToCart } = useCart();
   const isOutOfStock = product.stock <= 0 || product.status === "OUT_OF_STOCK";
   const compareAt =
@@ -36,7 +38,6 @@ export function ProductCard({ product }: ProductCardProps) {
       },
       1,
     );
-
     if (added) {
       toast.success("Added to cart", {
         description: `${product.name} added to your bag.`,
@@ -47,16 +48,19 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <Link
       href={`/products/${encodeURIComponent(product.id)}`}
-      className="group flex flex-col rounded-2xl border border-border-slate bg-surface-card shadow-[var(--shadow-level-1)] hover:shadow-[var(--shadow-level-2)] hover:border-border-slate-strong transition-all duration-200 overflow-hidden"
+      className={cn(
+        "group flex flex-col rounded-2xl border border-border-slate bg-surface-card shadow-[var(--shadow-level-1)] hover:shadow-[var(--shadow-level-2)] hover:border-border-slate-strong transition-all duration-200 overflow-hidden",
+        className,
+      )}
     >
-      {/* Fixed 1:1 Image Frame - No Cropping */}
-      <div className="relative aspect-square w-full bg-white overflow-hidden">
+      {/* 1:1 Image Frame */}
+      <div className="relative aspect-square w-full bg-surface-container-low overflow-hidden">
         <SafeImage
           src={product.images[0]}
           alt={product.name}
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-          className="object-contain object-center p-3"
+          className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
 
         {/* Top badges */}

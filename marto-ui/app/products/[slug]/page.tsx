@@ -16,13 +16,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { StorefrontShell } from "@/components/storefront/StorefrontShell";
-import { ProductCard } from "@/components/storefront/ProductCard";
+import { SimilarProductsSlider } from "@/components/storefront/SimilarProductsSlider";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { PriceTag } from "@/components/ui/PriceTag";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ProductGridSkeleton } from "@/components/ui/Skeletons";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 import {
@@ -129,6 +127,7 @@ export default function ProductDetailPage() {
                     fill
                     priority
                     sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-contain object-center p-2"
                   />
                 </div>
                 {images.length > 1 && (
@@ -149,6 +148,7 @@ export default function ProductDetailPage() {
                           alt={`${product.name} thumbnail ${idx + 1}`}
                           fill
                           sizes="72px"
+                          className="object-contain object-center p-1"
                         />
                       </button>
                     ))}
@@ -310,61 +310,14 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Similar Products Section */}
-            <section className="pt-8 border-t border-border-slate space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-                <div>
-                  <h2 className="font-display font-bold text-xl sm:text-2xl text-on-surface">
-                    Similar Products
-                  </h2>
-                  <p className="text-sm text-text-muted mt-0.5">
-                    Related products in this category matched by shared
-                    attributes and popularity.
-                  </p>
-                </div>
-                {product.primary_category_id && (
-                  <Link
-                    href={`/products?primary_category_id=${encodeURIComponent(
-                      product.primary_category_id,
-                    )}`}
-                    className="text-sm font-semibold text-primary hover:underline"
-                  >
-                    Browse category
-                  </Link>
-                )}
-              </div>
-
-              {similarLoading ? (
-                <ProductGridSkeleton count={4} />
-              ) : similarError ? (
-                <ErrorState
-                  title="Unable to load similar products"
-                  message={
-                    similarError instanceof Error
-                      ? similarError.message
-                      : "Could not retrieve similar products right now."
-                  }
-                  onRetry={() => refetchSimilar()}
-                />
-              ) : similarProducts.length === 0 ? (
-                <EmptyState
-                  title="No similar products found"
-                  description="Explore the Marketplace Catalog to discover more listings across verified shops."
-                  action={
-                    <Link href="/products">
-                      <Button variant="outline" size="sm">
-                        Browse Catalog
-                      </Button>
-                    </Link>
-                  }
-                />
-              ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-                  {similarProducts.map((item) => (
-                    <ProductCard key={item.id} product={item} />
-                  ))}
-                </div>
-              )}
-            </section>
+            <SimilarProductsSlider
+              productId={product.id}
+              primaryCategoryId={product.primary_category_id}
+              products={similarProducts}
+              isLoading={similarLoading}
+              error={similarError}
+              onRetry={() => refetchSimilar()}
+            />
 
             {/* Product Reviews Section */}
             <section className="pt-6 border-t border-border-slate">
