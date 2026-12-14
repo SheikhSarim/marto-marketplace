@@ -349,6 +349,12 @@ export const ENDPOINTS = {
     available: true,
     description: "Public product details",
   },
+  PUBLIC_PRODUCT_SIMILAR: {
+    method: "GET",
+    path: "/products/:id/similar",
+    available: true,
+    description: "Get similar public products ranked by shared active tags",
+  },
   SELLER_PRODUCTS: {
     method: "GET",
     path: "/seller/shops/:shopId/products",

@@ -231,6 +231,7 @@ export interface Category {
   sort_order?: number;
   scope?: "PLATFORM" | "SELLER";
   status: CategoryStatus;
+  tags?: ProductTag[];
   productCount?: number;
   products_count?: number;
   created_at?: string;

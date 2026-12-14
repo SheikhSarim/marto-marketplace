@@ -4,6 +4,8 @@ import { ApiNotAvailableError } from '@/lib/api/errors';
 import {
   Product,
   ProductImage,
+  ProductTag,
+  ProductTagStatus,
   ApiResponse,
   ProductStatus,
   DiscountType,
@@ -17,6 +19,7 @@ export interface ProductFilterParams {
   categoryId?: string;
   primary_category_id?: string;
   shop_category_id?: string;
+  tagIds?: string[];
   shopId?: string;
   minPrice?: number;
   maxPrice?: number;
@@ -101,6 +104,70 @@ function normalizeProductImages(rawImages: unknown): {
   };
 }
 
+function normalizeProductTags(
+  rawTags: unknown,
+  rawTagIds: unknown
+): {
+  tags: string[];
+  tagIds: string[];
+  productTags: ProductTag[];
+} {
+  const productTags: ProductTag[] = [];
+  const tagNames: string[] = [];
+  const idSet = new Set<string>();
+
+  if (Array.isArray(rawTagIds)) {
+    for (const id of rawTagIds) {
+      if (typeof id === 'string' && id.trim()) {
+        idSet.add(id.trim());
+      }
+    }
+  }
+
+  if (Array.isArray(rawTags)) {
+    for (const item of rawTags) {
+      if (typeof item === 'string') {
+        const trimmed = item.trim();
+        if (trimmed) {
+          tagNames.push(trimmed);
+          // Support legacy/UUID arrays if tags array carries UUID strings
+          if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(trimmed)) {
+            idSet.add(trimmed);
+          }
+        }
+      } else if (item && typeof item === 'object') {
+        const outer = asRecord(item);
+        const rec = outer.tag && typeof outer.tag === 'object' ? asRecord(outer.tag) : outer;
+        const id = String(rec.id || outer.tag_id || outer.tagId || '').trim();
+        const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+        if (id) {
+          idSet.add(id);
+          productTags.push({
+            id,
+            name: name || id,
+            slug:
+              typeof rec.slug === 'string' && rec.slug
+                ? rec.slug
+                : (name || id).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            status: (typeof rec.status === 'string'
+              ? rec.status.toUpperCase()
+              : 'ACTIVE') as ProductTagStatus,
+          });
+        }
+        if (name) {
+          tagNames.push(name);
+        }
+      }
+    }
+  }
+
+  return {
+    tags: tagNames,
+    tagIds: Array.from(idSet),
+    productTags,
+  };
+}
+
 export function normalizeBackendProduct(raw: unknown): Product {
   const outer = asRecord(raw);
   const outerData = asRecord(outer.data);
@@ -134,6 +201,10 @@ export function normalizeBackendProduct(raw: unknown): Product {
     : [];
 
   const { urls, productImages } = normalizeProductImages(p.images || p.product_images);
+  const { tags, tagIds, productTags } = normalizeProductTags(
+    p.tags ?? p.product_tags ?? p.productTags,
+    p.tagIds ?? p.tag_ids
+  );
 
   const discountPct =
     discountType === 'PERCENTAGE'
@@ -184,7 +255,9 @@ export function normalizeBackendProduct(raw: unknown): Product {
     low_stock_threshold:
       p.low_stock_threshold !== undefined ? Number(p.low_stock_threshold) : 5,
     brand: typeof p.brand === 'string' ? p.brand : '',
-    tags: Array.isArray(p.tags) ? p.tags.map(String) : [],
+    tags,
+    tagIds,
+    productTags: productTags.length > 0 ? productTags : undefined,
     weightKg: p.weight !== undefined ? Number(p.weight) : undefined,
     prepaidFlag: Boolean(p.is_prepaid_only ?? p.prepaidFlag),
     is_prepaid_only: Boolean(p.is_prepaid_only ?? p.prepaidFlag),
@@ -216,8 +289,11 @@ function extractItems(response: unknown): unknown[] {
   if (Array.isArray(response)) return response;
   const r = asRecord(response);
   if (Array.isArray(r.data)) return r.data;
+  if (Array.isArray(r.products)) return r.products;
   const nested = asRecord(r.data);
   if (Array.isArray(nested.items)) return nested.items;
+  if (Array.isArray(nested.products)) return nested.products;
+  if (Array.isArray(nested.similarProducts)) return nested.similarProducts;
   return [];
 }
 
@@ -240,6 +316,12 @@ export const productService = {
     if (filters.page) qp.set('page', String(filters.page));
     if (filters.limit) qp.set('limit', String(filters.limit));
     if (filters.sortBy) qp.set('sortBy', filters.sortBy);
+    if (filters.tagIds && filters.tagIds.length > 0) {
+      const uniqueTagIds = Array.from(new Set(filters.tagIds.map((id) => id.trim()).filter(Boolean)));
+      for (const tagId of uniqueTagIds) {
+        qp.append('tagIds', tagId);
+      }
+    }
 
     const qs = qp.toString();
     const response = await apiClient.get<ApiResponse<unknown[]>>(
@@ -260,6 +342,21 @@ export const productService = {
     return {
       ...(asRecord(response) as unknown as ApiResponse<Product>),
       data: normalizeBackendProduct(response),
+    };
+  },
+
+  async getSimilarPublicProducts(
+    productId: string,
+    limit = 10
+  ): Promise<ApiResponse<Product[]>> {
+    const safeLimit = Math.min(20, Math.max(1, Math.round(Number(limit) || 10)));
+    const response = await apiClient.get<ApiResponse<unknown[]>>(
+      `/products/${encodeURIComponent(productId)}/similar?limit=${safeLimit}`,
+      { skipAuth: true, skipRefreshRetry: true }
+    );
+    return {
+      ...(asRecord(response) as unknown as ApiResponse<Product[]>),
+      data: extractItems(response).map(normalizeBackendProduct),
     };
   },
 

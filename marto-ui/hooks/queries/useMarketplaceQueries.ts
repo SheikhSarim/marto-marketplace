@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   productService,
@@ -28,6 +29,7 @@ import {
   VerifyEmailChangeDto,
   ChangePasswordDto,
   CustomerAccountStatus,
+  ProductTag,
   ProductTagStatus,
   CreateProductTagDto,
   CreateBulkProductTagsDto,
@@ -39,7 +41,10 @@ export const queryKeys = {
   publicProducts: (filters?: ProductFilterParams) =>
     ["publicProducts", filters] as const,
   publicProduct: (id: string) => ["publicProduct", id] as const,
+  publicProductSimilar: (id: string, limit = 10) =>
+    ["publicProductSimilar", id, limit] as const,
   publicCategories: ["publicCategories"] as const,
+  publicCategoryDetail: (id: string) => ["publicCategoryDetail", id] as const,
   publicCategoryTree: ["publicCategoryTree"] as const,
   publicShopCollections: (shopId: string) =>
     ["publicShopCollections", shopId] as const,
@@ -188,10 +193,14 @@ export function useAddressMutations() {
 }
 
 // Public Storefront Queries
-export function usePublicProducts(filters: ProductFilterParams = {}) {
+export function usePublicProducts(
+  filters: ProductFilterParams = {},
+  enabled = true,
+) {
   return useQuery({
     queryKey: queryKeys.publicProducts(filters),
     queryFn: () => productService.getPublicProducts(filters),
+    enabled,
   });
 }
 
@@ -203,11 +212,110 @@ export function usePublicProduct(id: string) {
   });
 }
 
+export function useSimilarPublicProducts(id: string, limit = 10) {
+  return useQuery({
+    queryKey: queryKeys.publicProductSimilar(id, limit),
+    queryFn: () => productService.getSimilarPublicProducts(id, limit),
+    enabled: Boolean(id),
+  });
+}
+
 export function usePublicCategories() {
   return useQuery({
     queryKey: queryKeys.publicCategories,
     queryFn: () => categoryService.getPublicCategories(),
   });
+}
+
+export function usePublicCategoryDetail(
+  id: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.publicCategoryDetail(id || ""),
+    queryFn: () => categoryService.getPublicCategoryById(id!),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+export function usePublicCategoryTags(categoryId: string | undefined) {
+  const { data: categoriesRes } = usePublicCategories();
+  const {
+    data: categoryDetailRes,
+    isLoading: categoryDetailLoading,
+    error: categoryDetailError,
+    refetch: refetchCategoryDetail,
+  } = usePublicCategoryDetail(categoryId, Boolean(categoryId));
+
+  const categoryLevelTags = useMemo(() => {
+    if (!categoryId) return [];
+    const fromDetail = categoryDetailRes?.data?.tags || [];
+    const fromList =
+      (categoriesRes?.data || []).find((c) => c.id === categoryId)?.tags || [];
+    const map = new Map<string, ProductTag>();
+    for (const tag of [...fromDetail, ...fromList]) {
+      if (tag.id && tag.name && tag.status === "ACTIVE") {
+        map.set(tag.id, tag);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [categoryId, categoryDetailRes?.data?.tags, categoriesRes?.data]);
+
+  const shouldFallbackToProducts =
+    Boolean(categoryId) &&
+    !categoryDetailLoading &&
+    categoryLevelTags.length === 0;
+
+  const {
+    data: categoryProductsRes,
+    isLoading: categoryProductsLoading,
+    error: categoryProductsError,
+    refetch: refetchCategoryProducts,
+  } = usePublicProducts(
+    {
+      status: "ACTIVE",
+      primary_category_id: categoryId,
+      limit: 50,
+    },
+    shouldFallbackToProducts,
+  );
+
+  const tags = useMemo(() => {
+    if (!categoryId) return [];
+    if (categoryLevelTags.length > 0) return categoryLevelTags;
+    const map = new Map<string, ProductTag>();
+    for (const prod of categoryProductsRes?.data || []) {
+      for (const tag of prod.productTags || []) {
+        if (tag.id && tag.name && tag.status === "ACTIVE") {
+          map.set(tag.id, tag);
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [categoryId, categoryLevelTags, categoryProductsRes?.data]);
+
+  const isLoading =
+    Boolean(categoryId) &&
+    (categoryDetailLoading ||
+      (shouldFallbackToProducts && categoryProductsLoading));
+
+  const error =
+    categoryLevelTags.length === 0 && shouldFallbackToProducts
+      ? categoryProductsError || categoryDetailError
+      : categoryDetailError;
+
+  const refetch = () => {
+    refetchCategoryDetail();
+    if (shouldFallbackToProducts) {
+      refetchCategoryProducts();
+    }
+  };
+
+  return { tags, isLoading, error, refetch };
 }
 
 export function usePublicCategoryTree() {

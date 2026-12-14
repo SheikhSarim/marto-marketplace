@@ -10,7 +10,38 @@ import {
   SellerCategory,
   CreateCategoryDto,
   UpdateCategoryDto,
+  ProductTag,
+  ProductTagStatus,
 } from '@/types';
+
+function normalizeCategoryTags(rawTags: unknown): ProductTag[] {
+  if (!Array.isArray(rawTags)) return [];
+  const deduped = new Map<string, ProductTag>();
+  for (const item of rawTags) {
+    if (!item || typeof item !== 'object') continue;
+    const outer = item as Record<string, unknown>;
+    const rec =
+      outer.tag && typeof outer.tag === 'object'
+        ? (outer.tag as Record<string, unknown>)
+        : outer;
+    const id = String(rec.id || outer.tag_id || outer.tagId || '').trim();
+    const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+    const status = (
+      typeof rec.status === 'string' ? rec.status.toUpperCase() : 'ACTIVE'
+    ) as ProductTagStatus;
+    if (!id || !name || status !== 'ACTIVE') continue;
+    deduped.set(id, {
+      id,
+      name,
+      slug:
+        typeof rec.slug === 'string' && rec.slug
+          ? rec.slug
+          : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      status,
+    });
+  }
+  return Array.from(deduped.values());
+}
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
@@ -60,6 +91,9 @@ function normalizeCategory(raw: unknown): Category {
         ? 'SELLER'
         : 'PLATFORM',
     status: (typeof r.status === 'string' ? r.status : 'ACTIVE') as CategoryStatus,
+    tags: normalizeCategoryTags(
+      r.tags ?? r.product_tags ?? r.productTags ?? r.assigned_tags ?? r.category_tags
+    ),
     productCount:
       typeof r.products_count === 'number'
         ? r.products_count
@@ -180,10 +214,21 @@ export const categoryService = {
       `/product-categories/${encodeURIComponent(id)}`,
       { skipAuth: true, skipRefreshRetry: true }
     );
-    const raw = asRecord(response).data ?? response;
+    const outer = asRecord(response);
+    const payload = asRecord(outer.data ?? response);
+    const categoryObj = payload.category && typeof payload.category === 'object'
+      ? {
+          ...asRecord(payload.category),
+          tags:
+            asRecord(payload.category).tags ??
+            payload.tags ??
+            payload.product_tags ??
+            payload.assigned_tags,
+        }
+      : payload;
     return {
-      ...(asRecord(response) as unknown as ApiResponse<Category>),
-      data: normalizeCategory(raw),
+      ...(outer as unknown as ApiResponse<Category>),
+      data: normalizeCategory(categoryObj),
     };
   },
 
