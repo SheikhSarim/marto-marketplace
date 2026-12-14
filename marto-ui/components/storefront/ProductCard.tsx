@@ -60,7 +60,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
           alt={product.name}
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-          className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          className="object-contain object-center p-1 transition-transform duration-300 group-hover:scale-[1.03] bg-white"
         />
 
         {/* Top badges */}
