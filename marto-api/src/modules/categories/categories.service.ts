@@ -13,24 +13,33 @@ import {
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
+
 import { Category } from './entities/category.entity';
 import { Product } from '../products/entities/product.entity';
 import { Seller } from '../sellers/entities/seller.entity';
 import { Shop } from '../shops/entities/shop.entity';
 import { ProductShopCategory } from '../products/entities/product-shop-category.entity';
+
+import { CreatePlatformCategoryDto } from './dto/create-platform-category.dto';
+import { UpdatePlatformCategoryDto } from './dto/update-platform-category.dto';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { CategoryQueryDto } from './dto/category-query.dto';
 import { AdminCategoryQueryDto } from './dto/admin-category-query.dto';
 import { UpdateCategoryStatusDto } from './dto/update-category-status.dto';
+
 import { PaginationProvider } from '../../common/providers/pagination.provider';
 import { PaginatedResult } from '../../common/interface/paginated.interface';
+
 import { CategoryStatus } from '../../common/enums/category-status.enum';
 import { ProductStatus } from '../../common/enums/product-status.enum';
 import { DisabledBy } from '../../common/enums/disable-by.enum';
 import { SellerStatus } from '../../common/enums/seller-status.enum';
 import { ShopStatus } from '../../common/enums/shop-status.enum';
 import { ProductCategoryScope } from '../../common/enums/product-category-scope.enum';
+
+import { CloudinaryUploadService } from '../../common/uploads/cloudinary-upload.service';
+import type { UploadedImageFile } from '../../common/uploads/upload-file.type';
 
 const MAX_CATEGORY_DEPTH = 5;
 
@@ -39,15 +48,22 @@ export class CategoriesService {
   constructor(
     @InjectRepository(Category)
     private readonly categoryRepository: Repository<Category>,
+
     @InjectRepository(Product)
     private readonly productRepository: Repository<Product>,
+
     @InjectRepository(Seller)
     private readonly sellerRepository: Repository<Seller>,
-    @InjectRepository(Shop) private readonly shopRepository: Repository<Shop>,
+
+    @InjectRepository(Shop)
+    private readonly shopRepository: Repository<Shop>,
+
     @InjectRepository(ProductShopCategory)
     private readonly assignmentRepository: Repository<ProductShopCategory>,
+
     private readonly paginationProvider: PaginationProvider,
     private readonly dataSource: DataSource,
+    private readonly cloudinaryUploadService: CloudinaryUploadService,
   ) {}
 
   private slugify(value: string): string {
@@ -65,25 +81,38 @@ export class CategoriesService {
     excludeId?: string,
   ): Promise<string> {
     const baseSlug = this.slugify(name);
-    if (!baseSlug)
+
+    if (!baseSlug) {
       throw new BadRequestException(
         'Category name must contain letters or numbers.',
       );
+    }
+
     let slug = baseSlug;
     let suffix = 2;
+
     while (true) {
       const qb = this.categoryRepository
         .createQueryBuilder('category')
         .where('category.scope = :scope', { scope })
         .andWhere('category.slug = :slug', { slug });
-      if (scope === ProductCategoryScope.SHOP)
+
+      if (scope === ProductCategoryScope.SHOP) {
         qb.andWhere('category.shop_id = :shopId', { shopId });
-      else qb.andWhere('category.shop_id IS NULL');
-      if (excludeId) qb.andWhere('category.id != :excludeId', { excludeId });
+      } else {
+        qb.andWhere('category.shop_id IS NULL');
+      }
+
+      if (excludeId) {
+        qb.andWhere('category.id != :excludeId', { excludeId });
+      }
+
       if (!(await qb.getOne())) return slug;
+
       slug = `${baseSlug}-${suffix++}`;
     }
   }
+
   private assertSellerApproved(seller: Seller): void {
     if (seller.status === SellerStatus.DISABLED) {
       throw new ForbiddenException(
@@ -109,27 +138,40 @@ export class CategoriesService {
       );
     }
   }
+
   private async getApprovedSellerShop(
     userId: string,
     shopId: string,
   ): Promise<{ seller: Seller; shop: Shop }> {
-    if (!userId)
+    if (!userId) {
       throw new ForbiddenException('Authenticated user ID is missing.');
+    }
+
     const seller = await this.sellerRepository.findOne({
       where: { user: { id: userId }, shops: { id: shopId } },
       relations: { user: true, shops: true },
     });
-    if (!seller)
+
+    if (!seller) {
       throw new NotFoundException(
         'Shop not found or you do not own this shop.',
       );
+    }
+
     this.assertSellerApproved(seller);
+
     const shop = seller.shops?.find((item) => item.id === shopId);
-    if (!shop) throw new NotFoundException('Shop not found.');
-    if (shop.status !== ShopStatus.ACTIVE)
+
+    if (!shop) {
+      throw new NotFoundException('Shop not found.');
+    }
+
+    if (shop.status !== ShopStatus.ACTIVE) {
       throw new ForbiddenException(
         'Only active shops can manage product collections.',
       );
+    }
+
     return { seller, shop };
   }
 
@@ -145,8 +187,11 @@ export class CategoriesService {
       },
       relations: { shop: true, parent: true },
     });
-    if (!category || category.status === CategoryStatus.REMOVED)
+
+    if (!category || category.status === CategoryStatus.REMOVED) {
       throw new NotFoundException('Product collection not found.');
+    }
+
     return category;
   }
 
@@ -159,8 +204,11 @@ export class CategoriesService {
       },
       relations: { parent: true },
     });
-    if (!category || category.status === CategoryStatus.REMOVED)
+
+    if (!category || category.status === CategoryStatus.REMOVED) {
       throw new NotFoundException('Platform category not found.');
+    }
+
     return category;
   }
 
@@ -171,8 +219,11 @@ export class CategoriesService {
     currentId?: string,
   ): Promise<Category | null> {
     if (!parentId) return null;
-    if (currentId && parentId === currentId)
+
+    if (currentId && parentId === currentId) {
       throw new BadRequestException('A category cannot be its own parent.');
+    }
+
     const parent = await this.categoryRepository.findOne({
       where:
         scope === ProductCategoryScope.PLATFORM
@@ -180,19 +231,26 @@ export class CategoriesService {
           : { id: parentId, scope, shop: { id: shopId } },
       relations: { parent: true },
     });
-    if (!parent || parent.status !== CategoryStatus.ACTIVE)
+
+    if (!parent || parent.status !== CategoryStatus.ACTIVE) {
       throw new BadRequestException(
         'Parent category must be active and belong to the same category scope and owner.',
       );
+    }
 
     const visited = new Set<string>();
     let cursor: Category | null = parent;
     let parentDepth = 1;
+
     while (cursor) {
-      if (cursor.id === currentId || visited.has(cursor.id))
+      if (cursor.id === currentId || visited.has(cursor.id)) {
         throw new BadRequestException('Circular category hierarchy detected.');
+      }
+
       visited.add(cursor.id);
+
       if (!cursor.parent) break;
+
       cursor = await this.categoryRepository.findOne({
         where:
           scope === ProductCategoryScope.PLATFORM
@@ -200,13 +258,16 @@ export class CategoriesService {
             : { id: cursor.parent.id, scope, shop: { id: shopId } },
         relations: { parent: true },
       });
+
       if (!cursor || cursor.status !== CategoryStatus.ACTIVE) {
         throw new BadRequestException(
           'Parent hierarchy contains a missing or disabled category.',
         );
       }
+
       parentDepth++;
     }
+
     if (
       parentDepth +
         1 +
@@ -217,12 +278,14 @@ export class CategoriesService {
         `Category hierarchy cannot exceed ${MAX_CATEGORY_DEPTH} levels.`,
       );
     }
+
     return parent;
   }
 
   private async getSubtreeHeight(categoryId: string): Promise<number> {
     let frontier = [categoryId];
     let height = 0;
+
     while (frontier.length) {
       const children = await this.categoryRepository
         .createQueryBuilder('category')
@@ -232,11 +295,15 @@ export class CategoriesService {
           removed: CategoryStatus.REMOVED,
         })
         .getRawMany<{ id: string }>();
+
       if (!children.length) break;
+
       height++;
       frontier = children.map((child) => child.id);
+
       if (height > MAX_CATEGORY_DEPTH) break;
     }
+
     return height;
   }
 
@@ -261,6 +328,7 @@ export class CategoriesService {
         },
       });
     }
+
     return this.assignmentRepository
       .createQueryBuilder('assignment')
       .innerJoin('assignment.product', 'product')
@@ -275,6 +343,7 @@ export class CategoriesService {
 
   private toResponse(category: Category, productsCount?: number) {
     const row = category as Category & { products_count?: number };
+
     return {
       id: category.id,
       scope: category.scope,
@@ -311,9 +380,20 @@ export class CategoriesService {
     scope: ProductCategoryScope,
     dto: CreateCategoryDto,
     shop?: Shop,
+    file?: UploadedImageFile,
   ) {
     const parent = await this.getParent(dto.parent_id, scope, shop?.id);
     const slug = await this.generateUniqueSlug(dto.name, scope, shop?.id);
+
+    let uploadedImage: { url: string; publicId: string } | null = null;
+
+    if (file) {
+      uploadedImage = await this.cloudinaryUploadService.uploadImage(
+        file,
+        'marto/categories/platform',
+      );
+    }
+
     const category = this.categoryRepository.create({
       scope,
       shop: shop ?? null,
@@ -322,22 +402,42 @@ export class CategoriesService {
       name: dto.name.trim(),
       slug,
       description: dto.description?.trim() || null,
-      image_url: dto.image_url ?? null,
-      image_public_id: null,
+      image_url:
+        uploadedImage?.url ??
+        (scope === ProductCategoryScope.SHOP ? (dto.image_url ?? null) : null),
+      image_public_id: uploadedImage?.publicId ?? null,
       sort_order: dto.sort_order ?? 0,
       status: CategoryStatus.ACTIVE,
       disabled_by: null,
     });
-    const saved = await this.categoryRepository.save(category);
-    return {
-      success: true,
-      message: 'Product category created successfully.',
-      data: this.toResponse(saved, 0),
-    };
+
+    try {
+      const saved = await this.categoryRepository.save(category);
+
+      return {
+        success: true,
+        message: 'Product category created successfully.',
+        data: this.toResponse(saved, 0),
+      };
+    } catch (error) {
+      if (uploadedImage) {
+        await this.cloudinaryUploadService.deleteImage(uploadedImage.publicId);
+      }
+
+      throw error;
+    }
   }
 
-  async createPlatformCategory(dto: CreateCategoryDto) {
-    return this.createCategory(ProductCategoryScope.PLATFORM, dto);
+  async createPlatformCategory(
+    dto: CreatePlatformCategoryDto,
+    file?: UploadedImageFile,
+  ) {
+    return this.createCategory(
+      ProductCategoryScope.PLATFORM,
+      dto,
+      undefined,
+      file,
+    );
   }
 
   async createShopCategory(
@@ -346,31 +446,39 @@ export class CategoriesService {
     dto: CreateCategoryDto,
   ) {
     const { shop } = await this.getApprovedSellerShop(userId, shopId);
+
     return this.createCategory(ProductCategoryScope.SHOP, dto, shop);
   }
 
   private applyCategoryFilters(qb: any, query: CategoryQueryDto) {
-    if (query.status)
+    if (query.status) {
       qb.andWhere('category.status = :status', { status: query.status });
-    else
+    } else {
       qb.andWhere('category.status != :removed', {
         removed: CategoryStatus.REMOVED,
       });
-    if (query.root === true || query.parent_id === 'null')
+    }
+
+    if (query.root === true || query.parent_id === 'null') {
       qb.andWhere('category.parent_id IS NULL');
-    else if (query.parent_id)
+    } else if (query.parent_id) {
       qb.andWhere('category.parent_id = :parentId', {
         parentId: query.parent_id,
       });
-    if (query.created_from)
+    }
+
+    if (query.created_from) {
       qb.andWhere('category.created_at >= :createdFrom', {
         createdFrom: query.created_from,
       });
-    if (query.created_to)
+    }
+
+    if (query.created_to) {
       qb.andWhere(
         `category.created_at < (CAST(:createdTo AS date) + INTERVAL '1 day')`,
         { createdTo: query.created_to },
       );
+    }
   }
 
   private async paginateCategories(
@@ -378,14 +486,17 @@ export class CategoriesService {
     query: CategoryQueryDto,
   ): Promise<PaginatedResult<Category>> {
     await this.validateDateRange(query);
+
     const sortMap: Record<string, string> = {
       sort_order: 'category.sort_order',
       name: 'category.name',
       created_at: 'category.created_at',
       updated_at: 'category.updated_at',
     };
+
     const sortBy = sortMap[query.sortBy ?? ''] ?? 'category.sort_order';
-    const result = await this.paginationProvider.paginate(
+
+    return this.paginationProvider.paginate(
       qb,
       { ...query, sortBy },
       {
@@ -395,7 +506,6 @@ export class CategoriesService {
         secondarySortField: 'category.id',
       },
     );
-    return result;
   }
 
   async findShopCategories(
@@ -404,13 +514,16 @@ export class CategoriesService {
     query: CategoryQueryDto,
   ) {
     await this.getApprovedSellerShop(userId, shopId);
+
     const qb = this.categoryRepository
       .createQueryBuilder('category')
       .leftJoinAndSelect('category.shop', 'shop')
       .leftJoinAndSelect('category.parent', 'parent')
       .where('category.scope = :scope', { scope: ProductCategoryScope.SHOP })
       .andWhere('category.shop_id = :shopId', { shopId });
+
     this.applyCategoryFilters(qb, query);
+
     qb.loadRelationCountAndMap(
       'category.products_count',
       'category.productAssignments',
@@ -423,7 +536,9 @@ export class CategoriesService {
           })
           .andWhere('assignedProduct.deleted_at IS NULL'),
     );
+
     const result = await this.paginateCategories(qb, query);
+
     return {
       success: true,
       message: 'Shop product collections fetched successfully.',
@@ -439,16 +554,25 @@ export class CategoriesService {
       .leftJoin('shop.seller', 'shopSeller')
       .leftJoinAndSelect('category.seller', 'seller')
       .leftJoinAndSelect('category.parent', 'parent');
-    if (query.seller_id)
+
+    if (query.seller_id) {
       qb.andWhere('(shopSeller.id = :sellerId OR seller.id = :sellerId)', {
         sellerId: query.seller_id,
       });
-    if (query.scope)
+    }
+
+    if (query.scope) {
       qb.andWhere('category.scope = :scope', { scope: query.scope });
-    if (query.shop_id)
+    }
+
+    if (query.shop_id) {
       qb.andWhere('category.shop_id = :shopId', { shopId: query.shop_id });
+    }
+
     this.applyCategoryFilters(qb, query);
+
     const result = await this.paginateCategories(qb, query);
+
     return {
       success: true,
       message: 'Product categories fetched successfully.',
@@ -459,7 +583,9 @@ export class CategoriesService {
 
   async findShopCategory(userId: string, shopId: string, categoryId: string) {
     await this.getApprovedSellerShop(userId, shopId);
+
     const category = await this.getShopCategory(shopId, categoryId);
+
     category.children = await this.categoryRepository.find({
       where: {
         parent: { id: category.id },
@@ -469,6 +595,7 @@ export class CategoriesService {
       },
       order: { sort_order: 'ASC', name: 'ASC' },
     });
+
     return {
       success: true,
       message: 'Product collection fetched successfully.',
@@ -484,8 +611,11 @@ export class CategoriesService {
       where: { id: categoryId },
       relations: { shop: true, seller: true, parent: true },
     });
-    if (!category || category.status === CategoryStatus.REMOVED)
+
+    if (!category || category.status === CategoryStatus.REMOVED) {
       throw new NotFoundException('Product category not found.');
+    }
+
     return {
       success: true,
       data: this.toResponse(
@@ -502,11 +632,15 @@ export class CategoriesService {
     dto: UpdateCategoryDto,
   ) {
     await this.getApprovedSellerShop(userId, shopId);
+
     const category = await this.getShopCategory(shopId, categoryId);
-    if (category.disabled_by === DisabledBy.ADMIN)
+
+    if (category.disabled_by === DisabledBy.ADMIN) {
       throw new ForbiddenException(
         'This collection was disabled by admin. Contact support for moderation review.',
       );
+    }
+
     if (dto.parent_id !== undefined) {
       category.parent = await this.getParent(
         dto.parent_id,
@@ -514,6 +648,7 @@ export class CategoriesService {
         shopId,
         category.id,
       );
+
       if (
         !dto.parent_id &&
         (await this.getSubtreeHeight(category.id)) + 1 > MAX_CATEGORY_DEPTH
@@ -523,6 +658,7 @@ export class CategoriesService {
         );
       }
     }
+
     if (dto.name !== undefined && dto.name.trim() !== category.name) {
       category.slug = await this.generateUniqueSlug(
         dto.name,
@@ -530,13 +666,24 @@ export class CategoriesService {
         shopId,
         category.id,
       );
+
       category.name = dto.name.trim();
     }
-    if (dto.description !== undefined)
+
+    if (dto.description !== undefined) {
       category.description = dto.description?.trim() || null;
-    if (dto.image_url !== undefined) category.image_url = dto.image_url;
-    if (dto.sort_order !== undefined) category.sort_order = dto.sort_order;
+    }
+
+    if (dto.image_url !== undefined) {
+      category.image_url = dto.image_url;
+    }
+
+    if (dto.sort_order !== undefined) {
+      category.sort_order = dto.sort_order;
+    }
+
     const saved = await this.categoryRepository.save(category);
+
     return {
       success: true,
       message: 'Product collection updated successfully.',
@@ -551,15 +698,21 @@ export class CategoriesService {
     dto: UpdateCategoryStatusDto,
   ) {
     await this.getApprovedSellerShop(userId, shopId);
+
     const category = await this.getShopCategory(shopId, categoryId);
-    if (category.disabled_by === DisabledBy.ADMIN)
+
+    if (category.disabled_by === DisabledBy.ADMIN) {
       throw new ForbiddenException(
         'This collection was disabled by admin and cannot be changed by the seller.',
       );
+    }
+
     category.status = dto.status;
     category.disabled_by =
       dto.status === CategoryStatus.DISABLED ? DisabledBy.SELLER : null;
+
     const saved = await this.categoryRepository.save(category);
+
     return {
       success: true,
       message: 'Product collection status updated successfully.',
@@ -574,17 +727,23 @@ export class CategoriesService {
         status: Not(CategoryStatus.REMOVED),
       },
     });
-    if (childrenCount)
+
+    if (childrenCount) {
       throw new ConflictException(
         'Remove or reassign active child collections before removing this collection.',
       );
+    }
+
     await this.dataSource.transaction(async (manager) => {
       await manager
         .getRepository(ProductShopCategory)
         .delete({ categoryId: category.id });
+
       category.status = CategoryStatus.REMOVED;
+
       await manager.getRepository(Category).save(category);
     });
+
     return {
       success: true,
       message:
@@ -595,11 +754,15 @@ export class CategoriesService {
 
   async removeShopCategory(userId: string, shopId: string, categoryId: string) {
     await this.getApprovedSellerShop(userId, shopId);
+
     const category = await this.getShopCategory(shopId, categoryId);
-    if (category.disabled_by === DisabledBy.ADMIN)
+
+    if (category.disabled_by === DisabledBy.ADMIN) {
       throw new ForbiddenException(
         'This collection was disabled by admin and cannot be removed by the seller.',
       );
+    }
+
     return this.removeShopCategoryRecord(category);
   }
 
@@ -620,7 +783,6 @@ export class CategoriesService {
     }
 
     if (dto.status === CategoryStatus.ACTIVE) {
-      // Admin can only reactivate categories disabled by admin.
       if (category.disabled_by !== DisabledBy.ADMIN) {
         throw new BadRequestException(
           'Admin can only reactivate categories disabled by admin.',
@@ -630,7 +792,6 @@ export class CategoriesService {
       category.status = CategoryStatus.ACTIVE;
       category.disabled_by = null;
     } else if (dto.status === CategoryStatus.DISABLED) {
-      // Admin can disable any seller-owned category.
       category.status = CategoryStatus.DISABLED;
       category.disabled_by = DisabledBy.ADMIN;
     } else {
@@ -654,13 +815,27 @@ export class CategoriesService {
       where: { id: categoryId, scope: ProductCategoryScope.SHOP },
       relations: { shop: true },
     });
-    if (!category || category.status === CategoryStatus.REMOVED)
+
+    if (!category || category.status === CategoryStatus.REMOVED) {
       throw new NotFoundException('Seller product category not found.');
+    }
+
     return this.removeShopCategoryRecord(category);
   }
 
-  async updatePlatformCategory(categoryId: string, dto: UpdateCategoryDto) {
+  async updatePlatformCategory(
+    categoryId: string,
+    dto: UpdatePlatformCategoryDto,
+    file?: UploadedImageFile,
+  ) {
     const category = await this.getPlatformCategory(categoryId);
+
+    if (file && dto.remove_image === true) {
+      throw new BadRequestException(
+        'You cannot upload and remove a category image in the same request.',
+      );
+    }
+
     if (dto.parent_id !== undefined) {
       category.parent = await this.getParent(
         dto.parent_id,
@@ -668,6 +843,7 @@ export class CategoriesService {
         undefined,
         category.id,
       );
+
       if (
         !dto.parent_id &&
         (await this.getSubtreeHeight(category.id)) + 1 > MAX_CATEGORY_DEPTH
@@ -677,6 +853,7 @@ export class CategoriesService {
         );
       }
     }
+
     if (dto.name !== undefined && dto.name.trim() !== category.name) {
       category.slug = await this.generateUniqueSlug(
         dto.name,
@@ -684,13 +861,51 @@ export class CategoriesService {
         undefined,
         category.id,
       );
+
       category.name = dto.name.trim();
     }
-    if (dto.description !== undefined)
+
+    if (dto.description !== undefined) {
       category.description = dto.description?.trim() || null;
-    if (dto.image_url !== undefined) category.image_url = dto.image_url;
-    if (dto.sort_order !== undefined) category.sort_order = dto.sort_order;
-    const saved = await this.categoryRepository.save(category);
+    }
+
+    if (dto.sort_order !== undefined) {
+      category.sort_order = dto.sort_order;
+    }
+
+    const oldImagePublicId = category.image_public_id;
+
+    let uploadedImage: { url: string; publicId: string } | null = null;
+
+    if (file) {
+      uploadedImage = await this.cloudinaryUploadService.uploadImage(
+        file,
+        'marto/categories/platform',
+      );
+
+      category.image_url = uploadedImage.url;
+      category.image_public_id = uploadedImage.publicId;
+    } else if (dto.remove_image === true) {
+      category.image_url = null;
+      category.image_public_id = null;
+    }
+
+    let saved: Category;
+
+    try {
+      saved = await this.categoryRepository.save(category);
+    } catch (error) {
+      if (uploadedImage) {
+        await this.cloudinaryUploadService.deleteImage(uploadedImage.publicId);
+      }
+
+      throw error;
+    }
+
+    if (oldImagePublicId && oldImagePublicId !== saved.image_public_id) {
+      await this.cloudinaryUploadService.deleteImage(oldImagePublicId);
+    }
+
     return {
       success: true,
       message: 'Platform category updated successfully.',
@@ -703,10 +918,13 @@ export class CategoriesService {
     dto: UpdateCategoryStatusDto,
   ) {
     const category = await this.getPlatformCategory(categoryId);
+
     category.status = dto.status;
     category.disabled_by =
       dto.status === CategoryStatus.DISABLED ? DisabledBy.ADMIN : null;
+
     const saved = await this.categoryRepository.save(category);
+
     return {
       success: true,
       message: 'Platform category status updated successfully.',
@@ -716,6 +934,7 @@ export class CategoriesService {
 
   async removePlatformCategory(categoryId: string) {
     const category = await this.getPlatformCategory(categoryId);
+
     const [childrenCount, productsCount] = await Promise.all([
       this.categoryRepository.count({
         where: {
@@ -730,16 +949,23 @@ export class CategoriesService {
         },
       }),
     ]);
-    if (childrenCount)
+
+    if (childrenCount) {
       throw new ConflictException(
         'Remove or reassign active child categories before removing this category.',
       );
-    if (productsCount)
+    }
+
+    if (productsCount) {
       throw new ConflictException(
         'Reassign products to another platform category before removing this category.',
       );
+    }
+
     category.status = CategoryStatus.REMOVED;
+
     await this.categoryRepository.save(category);
+
     return {
       success: true,
       message: 'Platform category removed successfully.',
@@ -749,11 +975,14 @@ export class CategoriesService {
 
   private flattenTree(nodes: any[]): any[] {
     const result: any[] = [];
+
     for (const node of nodes) {
       const { children, ...category } = node;
+
       result.push(category);
       result.push(...this.flattenTree(children ?? []));
     }
+
     return result;
   }
 
@@ -767,6 +996,7 @@ export class CategoriesService {
       relations: { parent: true },
       order: { sort_order: 'ASC', name: 'ASC' },
     });
+
     return {
       success: true,
       data: this.flattenTree(this.buildTree(categories)),
@@ -775,16 +1005,26 @@ export class CategoriesService {
 
   private buildTree(categories: Category[]) {
     const map = new Map<string, any>();
+
     categories.forEach((category) =>
-      map.set(category.id, { ...this.toResponse(category), children: [] }),
+      map.set(category.id, {
+        ...this.toResponse(category),
+        children: [],
+      }),
     );
+
     const roots: any[] = [];
+
     for (const category of categories) {
       const node = map.get(category.id);
-      if (category.parent && map.has(category.parent.id))
+
+      if (category.parent && map.has(category.parent.id)) {
         map.get(category.parent.id).children.push(node);
-      else if (!category.parent) roots.push(node);
+      } else if (!category.parent) {
+        roots.push(node);
+      }
     }
+
     return roots;
   }
 
@@ -798,7 +1038,11 @@ export class CategoriesService {
       relations: { parent: true },
       order: { sort_order: 'ASC', name: 'ASC' },
     });
-    return { success: true, data: this.buildTree(categories) };
+
+    return {
+      success: true,
+      data: this.buildTree(categories),
+    };
   }
 
   async findPublicPlatformCategory(categoryId: string) {
@@ -811,14 +1055,21 @@ export class CategoriesService {
       },
       relations: { parent: true },
     });
-    if (!category) throw new NotFoundException('Product category not found.');
+
+    if (!category) {
+      throw new NotFoundException('Product category not found.');
+    }
+
     let parent = category.parent;
+
     while (parent) {
       if (
         parent.status !== CategoryStatus.ACTIVE ||
         parent.scope !== ProductCategoryScope.PLATFORM
-      )
+      ) {
         throw new NotFoundException('Product category not found.');
+      }
+
       parent = parent.parent
         ? await this.categoryRepository.findOne({
             where: { id: parent.parent.id },
@@ -826,6 +1077,7 @@ export class CategoriesService {
           })
         : null;
     }
+
     return {
       success: true,
       data: this.toResponse(
@@ -840,12 +1092,15 @@ export class CategoriesService {
       where: { id: shopId, status: ShopStatus.ACTIVE },
       relations: { seller: true },
     });
+
     if (
       !shop ||
       shop.seller.status !== SellerStatus.APPROVED ||
       shop.seller.approved !== true
-    )
+    ) {
       throw new NotFoundException('Shop not found.');
+    }
+
     const categories = await this.categoryRepository.find({
       where: {
         scope: ProductCategoryScope.SHOP,
@@ -855,11 +1110,16 @@ export class CategoriesService {
       relations: { parent: true },
       order: { sort_order: 'ASC', name: 'ASC' },
     });
-    return { success: true, data: this.buildTree(categories) };
+
+    return {
+      success: true,
+      data: this.buildTree(categories),
+    };
   }
 
   async getShopCategoryTree(userId: string, shopId: string) {
     await this.getApprovedSellerShop(userId, shopId);
+
     const categories = await this.categoryRepository.find({
       where: {
         scope: ProductCategoryScope.SHOP,
@@ -869,6 +1129,10 @@ export class CategoriesService {
       relations: { parent: true },
       order: { sort_order: 'ASC', name: 'ASC' },
     });
-    return { success: true, data: this.buildTree(categories) };
+
+    return {
+      success: true,
+      data: this.buildTree(categories),
+    };
   }
 }
