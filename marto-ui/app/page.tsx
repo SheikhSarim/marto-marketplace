@@ -1,26 +1,24 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
+import React from "react";
+import Link from "next/link";
+import { ArrowRight, ShieldCheck, Store, Sparkles } from "lucide-react";
+import heroCraftImg from "@/src/assets/images/marto_hero_craft_1795277623436.jpg";
+import vendorShowcaseImg from "@/src/assets/images/marto_vendor_showcase_1795277622518.jpg";
+import { StorefrontShell } from "@/components/storefront/StorefrontShell";
+import { ProductCard } from "@/components/storefront/ProductCard";
+import { CategorySlider } from "@/components/storefront/CategorySlider";
+import { Button } from "@/components/ui/button";
+import { SafeImage } from "@/components/ui/SafeImage";
+import { ProductGridSkeleton } from "@/components/ui/Skeletons";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 import {
-  ArrowRight,
-  ShieldCheck,
-  Store,
-  Sparkles,
-  Tag,
-} from 'lucide-react';
-import heroCraftImg from '@/src/assets/images/marto_hero_craft_1795277623436.jpg';
-import vendorShowcaseImg from '@/src/assets/images/marto_vendor_showcase_1795277622518.jpg';
-import { StorefrontShell } from '@/components/storefront/StorefrontShell';
-import { ProductCard } from '@/components/storefront/ProductCard';
-import { Button } from '@/components/ui/button';
-import { SafeImage } from '@/components/ui/SafeImage';
-import { ProductGridSkeleton } from '@/components/ui/Skeletons';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { ErrorState } from '@/components/ui/ErrorState';
-import { FeatureUnavailable } from '@/components/ui/FeatureUnavailable';
-import { usePublicCategories, usePublicProducts } from '@/hooks/queries/useMarketplaceQueries';
-import { isApiNotAvailableError } from '@/lib/api/errors';
+  usePublicCategories,
+  usePublicProducts,
+} from "@/hooks/queries/useMarketplaceQueries";
+import { isApiNotAvailableError } from "@/lib/api/errors";
 
 export default function HomePage() {
   const {
@@ -28,15 +26,23 @@ export default function HomePage() {
     isLoading: productsLoading,
     error: productsError,
     refetch: refetchProducts,
-  } = usePublicProducts({ limit: 8, status: 'ACTIVE', sortBy: 'product.created_at' });
+  } = usePublicProducts({
+    limit: 8,
+    status: "ACTIVE",
+    sortBy: "product.created_at",
+  });
 
   const {
     data: categoriesRes,
     isLoading: categoriesLoading,
+    error: categoriesError,
+    refetch: refetchCategories,
   } = usePublicCategories();
 
   const products = productsRes?.data || [];
-  const categories = (categoriesRes?.data || []).filter((c) => c.status === 'ACTIVE').slice(0, 10);
+  const categories = (categoriesRes?.data || []).filter(
+    (c) => c.status === "ACTIVE",
+  );
 
   return (
     <StorefrontShell>
@@ -50,12 +56,15 @@ export default function HomePage() {
             </span>
 
             <h1 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-on-surface leading-[1.12] tracking-[-0.02em]">
-              Curated local shops.{' '}
-              <span className="text-primary">Delivered direct</span> from merchant to doorstep.
+              Curated local shops.{" "}
+              <span className="text-primary">Delivered direct</span> from
+              merchant to doorstep.
             </h1>
 
             <p className="text-base sm:text-lg text-text-muted max-w-xl leading-relaxed">
-              Shop directly from approved Pakistani storefronts with transparent PKR pricing and dedicated single-seller fulfillment on every order.
+              Shop directly from approved Pakistani storefronts with transparent
+              PKR pricing and dedicated single-seller fulfillment on every
+              order.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -88,51 +97,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 2. Categories Discovery Strip */}
-      <section className="marto-container pt-10 pb-4">
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <div className="flex items-center gap-2">
-            <Tag className="w-4 h-4 text-primary" />
-            <h2 className="font-display font-bold text-lg sm:text-xl text-on-surface">
-              Shop by Category
-            </h2>
-          </div>
-          <Link
-            href="/products"
-            className="text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1"
-          >
-            <span>All products</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        {categoriesLoading ? (
-          <div className="flex gap-2.5 overflow-x-auto pb-2">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="h-10 w-32 rounded-full bg-surface-container-low border border-border-slate animate-pulse shrink-0"
-              />
-            ))}
-          </div>
-        ) : categories.length === 0 ? (
-          <p className="text-sm text-text-muted">
-            Categories will appear here once published by platform administrators.
-          </p>
-        ) : (
-          <div className="flex flex-wrap gap-2.5">
-            {categories.map((cat) => (
-              <Link
-                key={cat.id}
-                href={`/categories/${encodeURIComponent(cat.slug || cat.id)}`}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border-slate bg-surface-card hover:border-primary hover:bg-primary/5 text-sm font-medium text-on-surface transition-colors shadow-[var(--shadow-level-1)]"
-              >
-                <span>{cat.name}</span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
+      {/* 2. Categories Discovery Slider */}
+      <CategorySlider
+        categories={categories}
+        isLoading={categoriesLoading}
+        error={categoriesError}
+        onRetry={() => refetchCategories()}
+      />
 
       {/* 3. Live Marketplace Catalog */}
       <section className="marto-container py-8 sm:py-10">
@@ -168,7 +139,7 @@ export default function HomePage() {
               message={
                 productsError instanceof Error
                   ? productsError.message
-                  : 'Unable to fetch catalog products.'
+                  : "Unable to fetch catalog products."
               }
               onRetry={() => refetchProducts()}
             />
@@ -206,7 +177,9 @@ export default function HomePage() {
               Launch your verified digital shop in minutes
             </h2>
             <p className="text-sm sm:text-base text-slate-300 max-w-xl leading-relaxed">
-              Manage your own storefront collections, product inventory, sale pricing schedules, and transparent order fulfillment from one unified seller console.
+              Manage your own storefront collections, product inventory, sale
+              pricing schedules, and transparent order fulfillment from one
+              unified seller console.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <Link href="/sell/register">
