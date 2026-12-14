@@ -1,11 +1,5 @@
-
-import { Type } from 'class-transformer';
-import {
-  IsEnum,
-  IsOptional,
-  IsUUID,
-  Min,
-} from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsArray, IsEnum, IsOptional, IsUUID, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
@@ -78,4 +72,26 @@ export class ProductQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(ProductSortBy)
   declare sortBy?: ProductSortBy;
+
+  @ApiPropertyOptional({
+    description:
+      'Filter products by multiple product tag UUIDs. Products matching any selected tag will be returned (OR logic).',
+    type: [String],
+    example: [
+      '550e8400-e29b-41d4-a716-446655440000',
+      '550e8400-e29b-41d4-a716-446655440001',
+    ],
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? value
+          .split(',')
+          .map((id: string) => id.trim())
+          .filter(Boolean)
+      : value,
+  )
+  @IsArray()
+  @IsUUID(undefined, { each: true })
+  tagIds?: string[];
 }

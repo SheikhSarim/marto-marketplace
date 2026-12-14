@@ -1300,24 +1300,24 @@ export class ProductsService {
       })
       .andWhere(
         `NOT EXISTS (
-          WITH RECURSIVE category_ancestors AS (
-            SELECT id, parent_id, status
-            FROM categories
-            WHERE id = product.primary_category_id
+        WITH RECURSIVE category_ancestors AS (
+          SELECT id, parent_id, status
+          FROM categories
+          WHERE id = product.primary_category_id
 
-            UNION ALL
+          UNION ALL
 
-            SELECT parent_category.id,
-                   parent_category.parent_id,
-                   parent_category.status
-            FROM categories parent_category
-            INNER JOIN category_ancestors child_category
-              ON child_category.parent_id = parent_category.id
-          )
-          SELECT 1
-          FROM category_ancestors
-          WHERE status != :activeCategoryStatus
-        )`,
+          SELECT parent_category.id,
+                 parent_category.parent_id,
+                 parent_category.status
+          FROM categories parent_category
+          INNER JOIN category_ancestors child_category
+            ON child_category.parent_id = parent_category.id
+        )
+        SELECT 1
+        FROM category_ancestors
+        WHERE status != :activeCategoryStatus
+      )`,
         {
           activeCategoryStatus: CategoryStatus.ACTIVE,
         },
@@ -1326,28 +1326,46 @@ export class ProductsService {
     if (query.primary_category_id) {
       qb.andWhere(
         `product.primary_category_id IN (
-          WITH RECURSIVE category_tree AS (
-            SELECT id
-            FROM categories
-            WHERE id = :categoryId
-              AND scope = :treeScope
-              AND status = :treeActive
+        WITH RECURSIVE category_tree AS (
+          SELECT id
+          FROM categories
+          WHERE id = :categoryId
+            AND scope = :treeScope
+            AND status = :treeActive
 
-            UNION ALL
+          UNION ALL
 
-            SELECT child.id
-            FROM categories child
-            INNER JOIN category_tree parent
-              ON child.parent_id = parent.id
-            WHERE child.scope = :treeScope
-              AND child.status = :treeActive
-          )
-          SELECT id FROM category_tree
-        )`,
+          SELECT child.id
+          FROM categories child
+          INNER JOIN category_tree parent
+            ON child.parent_id = parent.id
+          WHERE child.scope = :treeScope
+            AND child.status = :treeActive
+        )
+        SELECT id FROM category_tree
+      )`,
         {
           categoryId: query.primary_category_id,
           treeScope: ProductCategoryScope.PLATFORM,
           treeActive: CategoryStatus.ACTIVE,
+        },
+      );
+    }
+
+    if (query.tagIds?.length) {
+      qb.andWhere(
+        `EXISTS (
+      SELECT 1
+      FROM product_selected_tags pst
+      INNER JOIN product_tags pt
+        ON pt.id = pst.tag_id
+      WHERE pst.product_id = product.id
+        AND pt.id IN (:...tagIds)
+        AND pt.status = :activeTagStatus
+    )`,
+        {
+          tagIds: query.tagIds,
+          activeTagStatus: ProductTagStatus.ACTIVE,
         },
       );
     }
@@ -1373,7 +1391,13 @@ export class ProductsService {
     }
 
     const result = await this.paginationProvider.paginate(qb, query, {
-      searchFields: ['product.name', 'product.brand', 'product.description'],
+      searchFields: [
+        'product.name',
+        'product.brand',
+        'product.description',
+        'primaryCategory.name',
+        'selectedTag.name',
+      ],
       allowedSortFields: Object.values(ProductSortBy),
       defaultSortField: ProductSortBy.CREATED_AT,
       defaultSortOrder: 'DESC',
@@ -1427,6 +1451,93 @@ export class ProductsService {
     return {
       success: true,
       data: this.productResponse(product),
+    };
+  }
+
+  async findSimilarPublicProducts(productId: string, limit = 10) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20) {
+      throw new BadRequestException(
+        'limit must be an integer between 1 and 20.',
+      );
+    }
+
+    const currentResult = await this.findPublicProduct(productId);
+    const currentProduct = currentResult.data;
+
+    const categoryId = currentProduct.primary_category!.id;
+
+    const tagIds = currentProduct.tags.map((tag) => tag.id);
+
+    const qb = this.productRepository
+      .createQueryBuilder('product')
+      .innerJoin(
+        'product.seller',
+        'seller',
+        'seller.status = :sellerStatus AND seller.approved = true',
+        {
+          sellerStatus: SellerStatus.APPROVED,
+        },
+      )
+      .innerJoinAndSelect('product.shop', 'shop', 'shop.status = :shopStatus', {
+        shopStatus: ShopStatus.ACTIVE,
+      })
+      .innerJoinAndSelect(
+        'product.primaryCategory',
+        'primaryCategory',
+        `primaryCategory.id = :categoryId
+       AND primaryCategory.scope = :categoryScope
+       AND primaryCategory.status = :categoryStatus`,
+        {
+          categoryId,
+          categoryScope: ProductCategoryScope.PLATFORM,
+          categoryStatus: CategoryStatus.ACTIVE,
+        },
+      )
+      .leftJoinAndSelect('product.images', 'images')
+      .leftJoinAndSelect('product.shopCategoryAssignments', 'assignments')
+      .leftJoinAndSelect('assignments.category', 'shopCategory')
+      .leftJoinAndSelect('product.selectedTags', 'selectedTags')
+      .leftJoinAndSelect('selectedTags.tag', 'selectedTag')
+      .where('product.id != :productId', { productId })
+      .andWhere('product.status IN (:...statuses)', {
+        statuses: [ProductStatus.ACTIVE, ProductStatus.OUT_OF_STOCK],
+      });
+
+
+    if (tagIds.length > 0) {
+      qb.addSelect(
+        `(SELECT COUNT(DISTINCT pst.tag_id)
+        FROM product_selected_tags pst
+        INNER JOIN product_tags pt
+          ON pt.id = pst.tag_id
+        WHERE pst.product_id = product.id
+          AND pst.tag_id IN (:...similarTagIds)
+          AND pt.status = :similarTagStatus)`,
+        'shared_tag_count',
+      )
+        .setParameters({
+          similarTagIds: tagIds,
+          similarTagStatus: ProductTagStatus.ACTIVE,
+        })
+        .orderBy('shared_tag_count', 'DESC');
+    } else {
+      qb.orderBy('product.sold_count', 'DESC');
+    }
+
+    qb.addOrderBy('product.sold_count', 'DESC')
+      .addOrderBy('product.created_at', 'DESC')
+      .addOrderBy('product.id', 'ASC')
+      .take(limit);
+
+    const products = await qb.getMany();
+
+    return {
+      success: true,
+      data: products.map((product) => this.productResponse(product)),
+      meta: {
+        limit,
+        count: products.length,
+      },
     };
   }
 }
