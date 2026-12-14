@@ -14,6 +14,7 @@ import { productTagService } from "@/services/productTag.service";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import {
   CreateAddressDto,
+  CreateAdminProductCategoryDto,
   CreateCategoryDto,
   CreateProductDto,
   CreateShopCategoryDto,
@@ -22,6 +23,7 @@ import {
   RequestEmailChangeDto,
   ShopStatus,
   UpdateAddressDto,
+  UpdateAdminProductCategoryDto,
   UpdateCategoryDto,
   UpdateProductDto,
   UpdateProfileDto,
@@ -691,6 +693,7 @@ export function useAdminCategoryMutations() {
     qc.invalidateQueries({ queryKey: queryKeys.adminSellerCollections });
     qc.invalidateQueries({ queryKey: queryKeys.activeShopCategories });
     qc.invalidateQueries({ queryKey: queryKeys.publicCategories });
+    qc.invalidateQueries({ queryKey: queryKeys.publicCategoryTree });
   };
   return {
     createShopCategory: useMutation({
@@ -699,13 +702,18 @@ export function useAdminCategoryMutations() {
       onSuccess: invalidate,
     }),
     createProductCategory: useMutation({
-      mutationFn: (dto: CreateCategoryDto) =>
+      mutationFn: (dto: CreateAdminProductCategoryDto) =>
         categoryService.createCategory(dto),
       onSuccess: invalidate,
     }),
     updateProductCategory: useMutation({
-      mutationFn: ({ id, dto }: { id: string; dto: UpdateCategoryDto }) =>
-        categoryService.updateCategory(id, dto),
+      mutationFn: ({
+        id,
+        dto,
+      }: {
+        id: string;
+        dto: UpdateAdminProductCategoryDto;
+      }) => categoryService.updateCategory(id, dto),
       onSuccess: invalidate,
     }),
     updateProductCategoryStatus: useMutation({

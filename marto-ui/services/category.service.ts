@@ -10,6 +10,8 @@ import {
   SellerCategory,
   CreateCategoryDto,
   UpdateCategoryDto,
+  CreateAdminProductCategoryDto,
+  UpdateAdminProductCategoryDto,
   ProductTag,
   ProductTagStatus,
 } from '@/types';
@@ -285,16 +287,30 @@ export const categoryService = {
     };
   },
 
-  async createCategory(dto: CreateCategoryDto): Promise<ApiResponse<Category>> {
+  async createCategory(dto: CreateAdminProductCategoryDto): Promise<ApiResponse<Category>> {
+    const formData = new FormData();
+    formData.append('name', dto.name.trim());
+
+    if (dto.description?.trim()) {
+      formData.append('description', dto.description.trim());
+    }
+
+    const cleanParentId = typeof dto.parent_id === 'string' ? dto.parent_id.trim() : '';
+    if (cleanParentId && cleanParentId !== 'null' && cleanParentId !== 'undefined') {
+      formData.append('parent_id', cleanParentId);
+    }
+
+    if (dto.sort_order !== undefined && !Number.isNaN(dto.sort_order)) {
+      formData.append('sort_order', String(dto.sort_order));
+    }
+
+    if (dto.image instanceof File) {
+      formData.append('image', dto.image);
+    }
+
     const response = await apiClient.post<ApiResponse<unknown>>(
       ENDPOINTS.ADMIN_PRODUCT_CATEGORY_CREATE.path,
-      {
-        name: dto.name.trim(),
-        ...(dto.description?.trim() ? { description: dto.description.trim() } : {}),
-        ...(dto.parent_id ? { parent_id: dto.parent_id } : {}),
-        sort_order: dto.sort_order ?? 0,
-        ...(dto.image_url?.trim() ? { image_url: dto.image_url.trim() } : {}),
-      }
+      formData
     );
     return {
       ...(asRecord(response) as unknown as ApiResponse<Category>),
@@ -302,18 +318,38 @@ export const categoryService = {
     };
   },
 
-  async updateCategory(id: string, dto: UpdateCategoryDto): Promise<ApiResponse<Category>> {
+  async updateCategory(
+    id: string,
+    dto: UpdateAdminProductCategoryDto
+  ): Promise<ApiResponse<Category>> {
+    const formData = new FormData();
+
+    if (dto.name !== undefined) {
+      formData.append('name', dto.name.trim());
+    }
+
+    if (dto.description?.trim()) {
+      formData.append('description', dto.description.trim());
+    }
+
+    const cleanParentId = typeof dto.parent_id === 'string' ? dto.parent_id.trim() : '';
+    if (cleanParentId && cleanParentId !== 'null' && cleanParentId !== 'undefined') {
+      formData.append('parent_id', cleanParentId);
+    }
+
+    if (dto.sort_order !== undefined && !Number.isNaN(dto.sort_order)) {
+      formData.append('sort_order', String(dto.sort_order));
+    }
+
+    if (dto.image instanceof File) {
+      formData.append('image', dto.image);
+    } else if (dto.remove_image === true) {
+      formData.append('remove_image', 'true');
+    }
+
     const response = await apiClient.patch<ApiResponse<unknown>>(
       `/admin/product-categories/${encodeURIComponent(id)}`,
-      {
-        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-        ...(dto.description !== undefined ? { description: dto.description.trim() } : {}),
-        ...(dto.parent_id !== undefined ? { parent_id: dto.parent_id || undefined } : {}),
-        ...(dto.sort_order !== undefined ? { sort_order: dto.sort_order } : {}),
-        ...(dto.image_url !== undefined
-          ? { image_url: dto.image_url.trim() || undefined }
-          : {}),
-      }
+      formData
     );
     return {
       ...(asRecord(response) as unknown as ApiResponse<Category>),
