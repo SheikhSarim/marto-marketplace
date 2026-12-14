@@ -19,6 +19,7 @@ export function CategoryCard({ category, className }: CategoryCardProps) {
   return (
     <Link
       href={`/categories/${encodeURIComponent(category.slug || category.id)}`}
+      title={description}
       className={cn(
         "group flex flex-col rounded-2xl border border-border-slate bg-surface-card shadow-[var(--shadow-level-1)] hover:shadow-[var(--shadow-level-2)] hover:border-primary/40 transition-all duration-200 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         className,
