@@ -12,6 +12,8 @@ import {
   UpdateCategoryDto,
   CreateAdminProductCategoryDto,
   UpdateAdminProductCategoryDto,
+  AdminCategoryQueryParams,
+  PaginationMeta,
   ProductTag,
   ProductTagStatus,
 } from '@/types';
@@ -187,6 +189,40 @@ function extractList(response: unknown): unknown[] {
   return [];
 }
 
+function extractPaginationMeta(response: unknown): PaginationMeta | undefined {
+  const r = asRecord(response);
+  const nested = asRecord(r.data);
+  const rawMeta =
+    (r.meta && typeof r.meta === 'object' ? asRecord(r.meta) : null) ||
+    (nested.meta && typeof nested.meta === 'object' ? asRecord(nested.meta) : null) ||
+    (r.pagination && typeof r.pagination === 'object' ? asRecord(r.pagination) : null);
+
+  if (!rawMeta) return undefined;
+
+  return {
+    total: typeof rawMeta.total === 'number' ? rawMeta.total : undefined,
+    page: typeof rawMeta.page === 'number' ? rawMeta.page : undefined,
+    limit: typeof rawMeta.limit === 'number' ? rawMeta.limit : undefined,
+    totalPages: typeof rawMeta.totalPages === 'number' ? rawMeta.totalPages : undefined,
+    hasNextPage:
+      typeof rawMeta.hasNextPage === 'boolean' ? rawMeta.hasNextPage : undefined,
+    hasPreviousPage:
+      typeof rawMeta.hasPreviousPage === 'boolean' ? rawMeta.hasPreviousPage : undefined,
+  };
+}
+
+function buildAdminCategoryQueryString(params?: AdminCategoryQueryParams): string {
+  if (!params) return '';
+  const qp = new URLSearchParams();
+  if (params.page !== undefined) qp.set('page', String(params.page));
+  if (params.limit !== undefined) qp.set('limit', String(Math.min(100, Math.max(1, params.limit))));
+  if (params.search?.trim()) qp.set('search', params.search.trim());
+  if (params.sortBy) qp.set('sortBy', params.sortBy);
+  if (params.sortOrder) qp.set('sortOrder', params.sortOrder);
+  const qs = qp.toString();
+  return qs ? `?${qs}` : '';
+}
+
 export const categoryService = {
   // Public
   async getPublicCategories(): Promise<ApiResponse<Category[]>> {
@@ -277,13 +313,29 @@ export const categoryService = {
   },
 
   // Admin Product Categories & Moderation
-  async getAdminProductCategories(): Promise<ApiResponse<Category[]>> {
+  async getAdminProductCategories(
+    params?: AdminCategoryQueryParams
+  ): Promise<ApiResponse<Category[]>> {
     const response = await apiClient.get<ApiResponse<unknown[]>>(
-      ENDPOINTS.ADMIN_PRODUCT_CATEGORIES.path
+      `${ENDPOINTS.ADMIN_PRODUCT_CATEGORIES.path}${buildAdminCategoryQueryString(params)}`
     );
     return {
       ...(asRecord(response) as unknown as ApiResponse<Category[]>),
       data: extractList(response).map(normalizeCategory),
+      meta: extractPaginationMeta(response),
+    };
+  },
+
+  async getAdminPlatformCategories(
+    params?: AdminCategoryQueryParams
+  ): Promise<ApiResponse<Category[]>> {
+    const response = await apiClient.get<ApiResponse<unknown[]>>(
+      `${ENDPOINTS.ADMIN_PLATFORM_CATEGORIES.path}${buildAdminCategoryQueryString(params)}`
+    );
+    return {
+      ...(asRecord(response) as unknown as ApiResponse<Category[]>),
+      data: extractList(response).map(normalizeCategory),
+      meta: extractPaginationMeta(response),
     };
   },
 
@@ -377,13 +429,16 @@ export const categoryService = {
     );
   },
 
-  async getAdminSellerCollections(): Promise<ApiResponse<SellerCategory[]>> {
+  async getAdminSellerCollections(
+    params?: AdminCategoryQueryParams
+  ): Promise<ApiResponse<SellerCategory[]>> {
     const response = await apiClient.get<ApiResponse<unknown[]>>(
-      ENDPOINTS.ADMIN_SELLER_COLLECTIONS.path
+      `${ENDPOINTS.ADMIN_SELLER_COLLECTIONS.path}${buildAdminCategoryQueryString(params)}`
     );
     return {
       ...(asRecord(response) as unknown as ApiResponse<SellerCategory[]>),
       data: extractList(response).map(normalizeSellerCategory),
+      meta: extractPaginationMeta(response),
     };
   },
 
