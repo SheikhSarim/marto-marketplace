@@ -38,6 +38,7 @@ import { PaginationProvider } from '../../common/providers/pagination.provider';
 import { CloudinaryUploadService } from '../../common/uploads/cloudinary-upload.service';
 import { CLOUDINARY_FOLDERS } from '../../common/uploads/path.constants';
 import type { UploadedImageFile } from '../../common/uploads/upload-file.type';
+import { UpdateAdminProductStatusDto } from './dto/update-admin-product-status.dto';
 
 const MAX_PRODUCT_IMAGES = 8;
 
@@ -464,6 +465,20 @@ export class ProductsService {
           }
         : null,
 
+      seller: product.seller
+        ? {
+            id: product.seller.id,
+            name: product.seller.user?.name ?? null,
+            email: product.seller.user?.email ?? null,
+
+            business_name: product.seller.business_name ?? null,
+
+            business_email: product.seller.business_email ?? null,
+
+            business_phone: product.seller.business_phone ?? null,
+          }
+        : null,
+
       name: product.name,
       slug: product.slug,
       description: product.description,
@@ -593,7 +608,7 @@ export class ProductsService {
       weight: dto.weight ?? null,
       is_prepaid_only: dto.is_prepaid_only ?? false,
 
-      status: stock > 0 ? ProductStatus.ACTIVE : ProductStatus.OUT_OF_STOCK,
+      status: ProductStatus.DRAFT,
 
       disabled_by: null,
     });
@@ -888,6 +903,175 @@ export class ProductsService {
 
     product.disabled_by =
       dto.status === ProductStatus.DISABLED ? DisabledBy.SELLER : null;
+
+    await this.productRepository.save(product);
+
+    return {
+      success: true,
+      message: 'Product status updated successfully.',
+      data: {
+        id: product.id,
+        status: product.status,
+        disabled_by: product.disabled_by,
+      },
+    };
+  }
+
+  async findAdminProducts(query: ProductQueryDto) {
+    if (
+      query.min_price !== undefined &&
+      query.max_price !== undefined &&
+      query.min_price > query.max_price
+    ) {
+      throw new BadRequestException(
+        'min_price cannot be greater than max_price.',
+      );
+    }
+
+    const qb = this.productRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.shop', 'shop')
+      .leftJoinAndSelect('product.seller', 'seller')
+      .leftJoinAndSelect('seller.user', 'sellerUser')
+      .leftJoinAndSelect('product.primaryCategory', 'primaryCategory')
+      .leftJoinAndSelect('product.images', 'images')
+      .leftJoinAndSelect('product.shopCategoryAssignments', 'assignments')
+      .leftJoinAndSelect('assignments.category', 'shopCategory')
+      .leftJoinAndSelect('product.selectedTags', 'selectedTags')
+      .leftJoinAndSelect('selectedTags.tag', 'selectedTag');
+
+    // Admin can see every product, including removed products.
+    if (query.status) {
+      qb.andWhere('product.status = :status', {
+        status: query.status,
+      });
+    }
+
+    if (query.primary_category_id) {
+      qb.andWhere('product.primary_category_id = :categoryId', {
+        categoryId: query.primary_category_id,
+      });
+    }
+
+    if (query.shop_category_id) {
+      qb.andWhere('shopCategory.id = :shopCategoryId', {
+        shopCategoryId: query.shop_category_id,
+      });
+    }
+
+    if (query.availability === ProductAvailability.IN_STOCK) {
+      qb.andWhere('product.stock_quantity > 0');
+    }
+
+    if (query.availability === ProductAvailability.OUT_OF_STOCK) {
+      qb.andWhere('product.stock_quantity = 0');
+    }
+
+    if (query.min_price !== undefined) {
+      qb.andWhere('product.final_price >= :minPrice', {
+        minPrice: query.min_price,
+      });
+    }
+
+    if (query.max_price !== undefined) {
+      qb.andWhere('product.final_price <= :maxPrice', {
+        maxPrice: query.max_price,
+      });
+    }
+
+    if (query.tagIds?.length) {
+      qb.andWhere(
+        `EXISTS (
+        SELECT 1
+        FROM product_selected_tags pst
+        INNER JOIN product_tags pt ON pt.id = pst.tag_id
+        WHERE pst.product_id = product.id
+          AND pt.id IN (:...tagIds)
+          AND pt.status = :activeTagStatus
+      )`,
+        {
+          tagIds: query.tagIds,
+          activeTagStatus: ProductTagStatus.ACTIVE,
+        },
+      );
+    }
+
+    const result = await this.paginationProvider.paginate(qb, query, {
+      searchFields: [
+        'product.name',
+        'product.sku',
+        'product.brand',
+        'product.description',
+        'shop.name',
+        'primaryCategory.name',
+        'selectedTag.name',
+      ],
+      allowedSortFields: Object.values(ProductSortBy),
+      defaultSortField: ProductSortBy.CREATED_AT,
+      defaultSortOrder: 'DESC',
+      secondarySortField: 'product.id',
+    });
+
+    return {
+      success: true,
+      data: result.data.map((product) => this.productResponse(product)),
+      meta: result.meta,
+    };
+  }
+
+  async findAdminProduct(productId: string) {
+    const product = await this.productRepository.findOne({
+      where: { id: productId },
+      relations: {
+        shop: true,
+        seller: {
+          user: true,
+        },
+        primaryCategory: true,
+        images: true,
+        shopCategoryAssignments: {
+          category: true,
+        },
+        selectedTags: {
+          tag: true,
+        },
+      },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Product not found.');
+    }
+
+    return {
+      success: true,
+      data: this.productResponse(product),
+    };
+  }
+
+  async updateAdminProductStatus(
+    adminId: string,
+    productId: string,
+    dto: UpdateAdminProductStatusDto,
+  ) {
+    const product = await this.productRepository.findOne({
+      where: { id: productId },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Product not found.');
+    }
+
+    if (dto.status === ProductStatus.ACTIVE && product.stock_quantity === 0) {
+      throw new BadRequestException(
+        'Cannot activate a product without available stock.',
+      );
+    }
+
+    product.status = dto.status;
+
+    // Admin-controlled statuses cannot be overridden by the Seller.
+    product.disabled_by =
+      dto.status === ProductStatus.ACTIVE ? null : DisabledBy.ADMIN;
 
     await this.productRepository.save(product);
 
@@ -1502,7 +1686,6 @@ export class ProductsService {
       .andWhere('product.status IN (:...statuses)', {
         statuses: [ProductStatus.ACTIVE, ProductStatus.OUT_OF_STOCK],
       });
-
 
     if (tagIds.length > 0) {
       qb.addSelect(

@@ -11,14 +11,26 @@ import { Seller } from '../sellers/entities/seller.entity';
 import { Shop } from '../shops/entities/shop.entity';
 import { PaginationModule } from '../../common/pagination.module';
 import { UploadsModule } from '../../common/uploads/uploads.module';
+import { ProductsAdminController } from './products-admin.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Product, ProductImage, ProductShopCategory, Category, Seller, Shop]),
+    TypeOrmModule.forFeature([
+      Product,
+      ProductImage,
+      ProductShopCategory,
+      Category,
+      Seller,
+      Shop,
+    ]),
     PaginationModule,
     UploadsModule,
   ],
-  controllers: [ProductsController, ProductsPublicController],
+  controllers: [
+    ProductsController,
+    ProductsPublicController,
+    ProductsAdminController,
+  ],
   providers: [ProductsService],
   exports: [ProductsService],
 })
