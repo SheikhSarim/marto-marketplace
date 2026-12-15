@@ -20,6 +20,7 @@ import {
   ApiConsumes,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 
@@ -108,15 +109,80 @@ export class CategoriesAdminController {
 
   @Get()
   @ApiOperation({
-    summary: 'List platform and seller-owned product categories',
+    summary: 'List all platform and seller-owned product categories',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    example: 'Fashion',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    enum: ['sort_order', 'name', 'created_at', 'updated_at'],
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    enum: ['ASC', 'DESC'],
   })
   findAll(@Query() query: AdminCategoryQueryDto) {
     return this.categoriesService.findAdminCategories(query);
   }
 
+  @Get('platform-categories')
+  @ApiOperation({
+    summary: 'List only marketplace-wide PLATFORM categories',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    example: 'Fashion',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    enum: ['sort_order', 'name', 'created_at', 'updated_at'],
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    enum: ['ASC', 'DESC'],
+  })
+  findPlatformCategories(@Query() query: AdminCategoryQueryDto) {
+    return this.categoriesService.findAdminCategories({
+      ...query,
+      scope: ProductCategoryScope.PLATFORM,
+    });
+  }
+
   @Get('seller-categories')
   @ApiOperation({
-    summary: 'List seller-owned shop collections for moderation',
+    summary: 'List only seller-owned SHOP categories for moderation',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    example: 'Clothing',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    enum: ['sort_order', 'name', 'created_at', 'updated_at'],
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    enum: ['ASC', 'DESC'],
   })
   findSellerCategories(@Query() query: AdminCategoryQueryDto) {
     return this.categoriesService.findAdminCategories({

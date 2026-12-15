@@ -500,6 +500,7 @@ export class CategoriesService {
       qb,
       { ...query, sortBy },
       {
+        searchFields: ['category.name', 'category.description'],
         allowedSortFields: Object.values(sortMap),
         defaultSortField: 'category.sort_order',
         defaultSortOrder: 'ASC',
