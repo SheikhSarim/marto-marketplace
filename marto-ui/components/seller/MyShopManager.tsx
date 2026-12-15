@@ -30,9 +30,9 @@ export function MyShopManager() {
   const shop = shopRes?.data;
   const shopCategories = catsRes?.data || [];
 
-  const coverImageUrl = shop?.cover_image_url;
+  const coverImageUrl = shop?.cover_image || shop?.coverImage;
 
-  const logoImageUrl = shop?.logo_url || shop?.logo || undefined;
+  const logoImageUrl = shop?.logo || undefined;
 
   useEffect(() => {
     if (!shop) return;

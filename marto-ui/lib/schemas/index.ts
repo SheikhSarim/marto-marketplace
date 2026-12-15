@@ -137,13 +137,21 @@ export const productFormSchema = z.object({
   weight: z.number().min(0.01).optional(),
   is_prepaid_only: z.boolean(),
   tagIds: z
-    .array(z.string().min(1, "Invalid product tag selected."))
+    .array(z.string().uuid("Invalid product tag selected."))
     .max(5, "You can select up to 5 product tags."),
 });
 
 export const categoryFormSchema = z.object({
-  name: z.string().trim().min(2, "Category name is required.").max(100),
-  description: z.string().trim().max(500).optional(),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Category name is required.")
+    .max(150, "Category name must be 150 characters or fewer."),
+  description: z
+    .string()
+    .trim()
+    .max(5000, "Description must be 5000 characters or fewer.")
+    .optional(),
   parent_id: z.string().optional(),
   sort_order: z.number({ message: "Enter a valid sort order." }).int().min(0),
   image_url: z
@@ -152,6 +160,19 @@ export const categoryFormSchema = z.object({
     .url("Enter a valid URL")
     .optional()
     .or(z.literal("")),
+});
+
+export const createShopCategorySchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Shop category name must be at least 2 characters.")
+    .max(150, "Shop category name must be 150 characters or fewer."),
+  description: z
+    .string()
+    .trim()
+    .max(5000, "Description must be 5000 characters or fewer.")
+    .optional(),
 });
 
 export const rejectSellerSchema = z.object({
@@ -271,6 +292,11 @@ export const updateCustomerStatusSchema = z.object({
     "PENDING",
     "REMOVED",
   ]),
+  reason: z
+    .string()
+    .trim()
+    .max(500, "Reason must be 500 characters or fewer.")
+    .optional(),
 });
 
 export const productTagSchema = z.object({

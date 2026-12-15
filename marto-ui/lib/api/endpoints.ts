@@ -293,6 +293,12 @@ export const ENDPOINTS = {
     available: true,
     description: "List platform and seller product categories",
   },
+  ADMIN_PLATFORM_CATEGORIES: {
+    method: "GET",
+    path: "/admin/product-categories/platform-categories",
+    available: true,
+    description: "List marketplace-wide PLATFORM product categories",
+  },
   ADMIN_PRODUCT_CATEGORY_CREATE: {
     method: "POST",
     path: "/admin/product-categories",
@@ -480,6 +486,25 @@ export const ENDPOINTS = {
     available: true,
     description: "Update shop status (ACTIVE, INACTIVE, SUSPENDED, DISABLED)",
   },
+  // Admin Products
+  ADMIN_PRODUCTS: {
+    method: "GET",
+    path: "/admin/products",
+    available: true,
+    description: "Get all marketplace products with filters and sorting",
+  },
+  ADMIN_PRODUCT_DETAIL: {
+    method: "GET",
+    path: "/admin/products/:id",
+    available: true,
+    description: "Get full product details for Super Admin moderation",
+  },
+  ADMIN_PRODUCT_STATUS: {
+    method: "PATCH",
+    path: "/admin/products/:id/status",
+    available: true,
+    description: "Update product moderation status (ACTIVE, DISABLED, REMOVED)",
+  },
 
   // Admin Customers
   ADMIN_CUSTOMERS: {
@@ -582,12 +607,6 @@ export const ENDPOINTS = {
     available: false,
     description: "Public shop storefront profile & delivery rules",
   },
-  // CUSTOMER_ADDRESSES: {
-  //   method: "GET",
-  //   path: "/addresses",
-  //   available: false,
-  //   description: "Customer saved delivery addresses CRUD",
-  // },
   ORDERS_CHECKOUT: {
     method: "POST",
     path: "/orders",
@@ -612,12 +631,7 @@ export const ENDPOINTS = {
     available: false,
     description: "Seller earnings & payout settlement ledger",
   },
-  ADMIN_PRODUCTS: {
-    method: "GET",
-    path: "/admin/products",
-    available: false,
-    description: "Admin global product moderation directory",
-  },
+
   ADMIN_ORDERS: {
     method: "GET",
     path: "/admin/orders",

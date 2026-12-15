@@ -37,6 +37,9 @@ import {
   CreateBulkProductTagsDto,
   UpdateProductTagDto,
   UpdateCategoryProductTagsDto,
+  AdminCategoryQueryParams,
+  AdminModerationProductStatus,
+  AdminProductQueryParams,
 } from "@/types";
 
 export const queryKeys = {
@@ -71,8 +74,14 @@ export const queryKeys = {
   adminShops: (params?: Record<string, unknown>) =>
     ["adminShops", params] as const,
   adminShopDetail: (shopId: string) => ["adminShopDetail", shopId] as const,
-  adminProductCategories: ["adminProductCategories"] as const,
-  adminSellerCollections: ["adminSellerCollections"] as const,
+  adminProducts: (params?: AdminProductQueryParams) =>
+    ["adminProducts", params ?? null] as const,
+  adminProductCategories: (params?: AdminCategoryQueryParams) =>
+    ["adminProductCategories", params ?? null] as const,
+  adminPlatformCategories: (params?: AdminCategoryQueryParams) =>
+    ["adminPlatformCategories", params ?? null] as const,
+  adminSellerCollections: (params?: AdminCategoryQueryParams) =>
+    ["adminSellerCollections", params ?? null] as const,
   adminProductTags: (status?: ProductTagStatus) =>
     ["adminProductTags", status ?? "ALL"] as const,
   adminProductTagDetail: (id: string) => ["adminProductTagDetail", id] as const,
@@ -653,17 +662,22 @@ export function useAdminCustomerActions() {
       mutationFn: ({
         customerId,
         status,
+        reason,
       }: {
         customerId: string;
         status: CustomerAccountStatus;
-      }) => adminService.updateCustomerStatus(customerId, status),
+        reason?: string;
+      }) => adminService.updateCustomerStatus(customerId, status, reason),
+
       onSuccess: (_res, vars) => invalidate(vars.customerId),
     }),
+
     updateCustomerAvatar: useMutation({
       mutationFn: ({ customerId, file }: { customerId: string; file: File }) =>
         adminService.updateCustomerAvatar(customerId, file),
       onSuccess: (_res, vars) => invalidate(vars.customerId),
     }),
+
     removeCustomerAvatar: useMutation({
       mutationFn: (customerId: string) =>
         adminService.removeCustomerAvatar(customerId),
@@ -672,25 +686,97 @@ export function useAdminCustomerActions() {
   };
 }
 
-export function useAdminCategories() {
+export function useAdminProducts(
+  params?: AdminProductQueryParams,
+  enabled = true,
+) {
   return useQuery({
-    queryKey: queryKeys.adminProductCategories,
-    queryFn: () => categoryService.getAdminProductCategories(),
+    queryKey: queryKeys.adminProducts(params),
+    queryFn: () => productService.getAdminProducts(params),
+    enabled,
+    placeholderData: (prev) => prev,
   });
 }
 
-export function useAdminSellerCollections() {
+export function useAdminProductDetail(
+  productId: string | undefined,
+  enabled = true,
+) {
   return useQuery({
-    queryKey: queryKeys.adminSellerCollections,
-    queryFn: () => categoryService.getAdminSellerCollections(),
+    queryKey: queryKeys.adminProductTagDetail(productId || ""),
+    queryFn: () => productService.getAdminProductById(productId!),
+    enabled: Boolean(productId) && enabled,
+  });
+}
+
+export function useAdminProductMutations() {
+  const qc = useQueryClient();
+
+  return {
+    updateProductStatus: useMutation({
+      mutationFn: ({
+        productId,
+        status,
+      }: {
+        productId: string;
+        status: AdminModerationProductStatus;
+      }) => productService.updateAdminProductStatus(productId, status),
+      onSuccess: (_res, vars) => {
+        qc.invalidateQueries({ queryKey: ["adminProducts"] });
+        qc.invalidateQueries({
+          queryKey: queryKeys.adminProductTagDetail(vars.productId),
+        });
+        qc.invalidateQueries({ queryKey: ["publicProducts"] });
+        qc.invalidateQueries({
+          queryKey: queryKeys.publicProduct(vars.productId),
+        });
+      },
+    }),
+  };
+}
+
+export function useAdminCategories(
+  params?: AdminCategoryQueryParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminProductCategories(params),
+    queryFn: () => categoryService.getAdminProductCategories(params),
+    enabled,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useAdminPlatformCategories(
+  params?: AdminCategoryQueryParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminPlatformCategories(params),
+    queryFn: () => categoryService.getAdminPlatformCategories(params),
+    enabled,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useAdminSellerCollections(
+  params?: AdminCategoryQueryParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminSellerCollections(params),
+    queryFn: () => categoryService.getAdminSellerCollections(params),
+    enabled,
+    placeholderData: (prev) => prev,
   });
 }
 
 export function useAdminCategoryMutations() {
   const qc = useQueryClient();
   const invalidate = () => {
-    qc.invalidateQueries({ queryKey: queryKeys.adminProductCategories });
-    qc.invalidateQueries({ queryKey: queryKeys.adminSellerCollections });
+    qc.invalidateQueries({ queryKey: ["adminProductCategories"] });
+    qc.invalidateQueries({ queryKey: ["adminPlatformCategories"] });
+    qc.invalidateQueries({ queryKey: ["adminSellerCollections"] });
     qc.invalidateQueries({ queryKey: queryKeys.activeShopCategories });
     qc.invalidateQueries({ queryKey: queryKeys.publicCategories });
     qc.invalidateQueries({ queryKey: queryKeys.publicCategoryTree });

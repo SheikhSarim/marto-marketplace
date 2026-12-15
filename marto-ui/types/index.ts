@@ -1,32 +1,45 @@
 // Marto Marketplace - Core Domain Types, Enumerations & OpenAPI DTO Contracts
 
-export type UserRole = 'GUEST' | 'CUSTOMER' | 'SELLER' | 'SUPER_ADMIN';
+export type UserRole = "GUEST" | "CUSTOMER" | "SELLER" | "SUPER_ADMIN";
 
-export type SellerStatus = 'PENDING' | 'APPROVED' | 'DISABLED' | 'REJECTED' | 'REMOVED';
+export type SellerStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "DISABLED"
+  | "REJECTED"
+  | "REMOVED";
 
-export type ShopStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'DISABLED';
+export type ShopStatus = "ACTIVE" | "INACTIVE" | "SUSPENDED" | "DISABLED";
 
-export type ProductStatus = 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'REMOVED';
+export type ProductStatus =
+  | "DRAFT"
+  | "ACTIVE"
+  | "DISABLED"
+  | "OUT_OF_STOCK"
+  | "REMOVED";
 
-export type CategoryStatus = 'ACTIVE' | 'DISABLED' | 'REMOVED';
+export type CategoryStatus = "ACTIVE" | "DISABLED" | "REMOVED";
 
 export type OrderStatus =
-  | 'PENDING'
-  | 'CONFIRMED'
-  | 'PROCESSING'
-  | 'SHIPPED'
-  | 'DELIVERED'
-  | 'CANCELLED';
+  | "PENDING"
+  | "CONFIRMED"
+  | "PROCESSING"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
 
-export type PaymentMethod = 'COD' | 'ONLINE';
+export type PaymentMethod = "COD" | "ONLINE";
 
-export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "REFUNDED";
 
-export const ALLOWED_ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  PENDING: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['PROCESSING', 'CANCELLED'],
-  PROCESSING: ['SHIPPED', 'CANCELLED'],
-  SHIPPED: ['DELIVERED'],
+export const ALLOWED_ORDER_STATUS_TRANSITIONS: Record<
+  OrderStatus,
+  OrderStatus[]
+> = {
+  PENDING: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["PROCESSING", "CANCELLED"],
+  PROCESSING: ["SHIPPED", "CANCELLED"],
+  SHIPPED: ["DELIVERED"],
   DELIVERED: [],
   CANCELLED: [],
 };
@@ -114,7 +127,13 @@ export interface OpeningHourDay {
 }
 
 export type ShopOpeningHours = Record<
-  'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday',
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday",
   OpeningHourDay
 >;
 
@@ -179,7 +198,7 @@ export interface Seller {
     name: string;
     email: string;
     phone?: string | null;
-    email_verified?: boolean;
+    is_email_verified?: boolean;
   };
   shops?: Array<{
     id: string;
@@ -213,7 +232,7 @@ export interface Category {
   parent?: { id: string; name: string; slug?: string } | null;
   children?: Category[];
   sort_order?: number;
-  scope?: 'PLATFORM' | 'SELLER';
+  scope?: "PLATFORM" | "SELLER";
   status: CategoryStatus;
   tags?: ProductTag[];
   productCount?: number;
@@ -222,9 +241,9 @@ export interface Category {
   updated_at?: string;
 }
 
-export type DiscountType = 'NONE' | 'PERCENTAGE' | 'FIXED';
+export type DiscountType = "NONE" | "PERCENTAGE" | "FIXED";
 
-export type ProductAvailability = 'IN_STOCK' | 'OUT_OF_STOCK';
+export type ProductAvailability = "IN_STOCK" | "OUT_OF_STOCK";
 
 export interface ProductImage {
   id: string;
@@ -237,9 +256,22 @@ export interface ProductImage {
 export interface Product {
   id: string;
   sellerId: string;
+  sellerName?: string;
+  sellerBusinessName?: string;
+  sellerEmail?: string;
+  seller?: {
+    id: string;
+    name: string | null;
+    email: string | null;
+    business_name: string;
+    business_email: string;
+    business_phone: string;
+  } | null;
   shopId: string;
   shopName?: string;
   shopCity?: string;
+  shopStatus?: string;
+  shopSlug?: string;
   categoryId: string;
   primary_category_id?: string;
   primaryCategoryName?: string;
@@ -268,6 +300,7 @@ export interface Product {
   is_prepaid_only?: boolean;
   sold_count?: number;
   status: ProductStatus;
+  availability?: ProductAvailability;
   rating?: number;
   reviewsCount?: number;
   createdAt: string;
@@ -335,7 +368,7 @@ export interface AuditLog {
   actorEmail: string;
   actorRole: UserRole;
   action: string;
-  targetType: 'SELLER' | 'SHOP' | 'PRODUCT' | 'CATEGORY' | 'ORDER' | 'SETTINGS';
+  targetType: "SELLER" | "SHOP" | "PRODUCT" | "CATEGORY" | "ORDER" | "SETTINGS";
   targetId: string;
   details: string;
   timestamp: string;
@@ -401,7 +434,7 @@ export interface NotificationItem {
   message: string;
   read: boolean;
   createdAt: string;
-  type: 'ORDER' | 'SELLER' | 'PRODUCT' | 'SYSTEM';
+  type: "ORDER" | "SELLER" | "PRODUCT" | "SYSTEM";
 }
 
 export interface MarketplaceShopCategory {
@@ -444,7 +477,7 @@ export interface SellerCategory {
   parent?: { id: string; name: string; slug?: string } | null;
   children?: SellerCategory[];
   sort_order: number;
-  scope?: 'PLATFORM' | 'SELLER';
+  scope?: "PLATFORM" | "SELLER";
   status: CategoryStatus;
   disabled_by_admin?: boolean;
   products_count?: number;
@@ -488,8 +521,22 @@ export interface UpdateAdminProductCategoryDto {
   remove_image?: boolean;
 }
 
+export type AdminCategorySortBy =
+  | "sort_order"
+  | "name"
+  | "created_at"
+  | "updated_at";
+
+export interface AdminCategoryQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  sortBy?: AdminCategorySortBy;
+  sortOrder?: "ASC" | "DESC";
+}
+
 export interface UpdateCategoryStatusDto {
-  status: 'ACTIVE' | 'DISABLED';
+  status: "ACTIVE" | "DISABLED";
 }
 
 export type CreateSellerCategoryDto = CreateCategoryDto;
@@ -517,7 +564,34 @@ export interface CreateProductDto {
 export type UpdateProductDto = Partial<CreateProductDto>;
 
 export interface UpdateProductStatusDto {
-  status: 'ACTIVE' | 'DISABLED';
+  status: "ACTIVE" | "DISABLED";
+}
+
+export type AdminModerationProductStatus = "ACTIVE" | "DISABLED" | "REMOVED";
+
+export interface UpdateAdminProductStatusDto {
+  status: AdminModerationProductStatus;
+}
+
+export type AdminProductSortBy =
+  | "product.created_at"
+  | "product.final_price"
+  | "product.name"
+  | "product.stock_quantity"
+  | "product.sold_count"
+  | "product.rating_avg"
+  | "product.updated_at";
+
+export interface AdminProductQueryParams {
+  status?: ProductStatus;
+  primary_category_id?: string;
+  shop_category_id?: string;
+  availability?: ProductAvailability;
+  min_price?: number;
+  max_price?: number;
+  sortBy?: AdminProductSortBy;
+  tagIds?: string[];
+  page?: number;
 }
 
 export interface AdminShopRecord {
@@ -527,8 +601,15 @@ export interface AdminShopRecord {
   description?: string;
   logo?: string;
   cover_image?: string;
-  category_name?: string;
-  category?: string;
+  category_name?: string | null;
+  category?: string | { id?: string; name?: string; slug?: string } | null;
+  custom_category_name?: string | null;
+  shop_category_id?: string | null;
+  shopCategory?: {
+    id?: string;
+    name?: string;
+    slug?: string;
+  } | null;
   address?: string;
   city?: string;
   contact_phone?: string;
@@ -554,12 +635,12 @@ export interface AdminShopRecord {
 }
 
 export type CustomerAccountStatus =
-  | 'ACTIVE'
-  | 'INACTIVE'
-  | 'DISABLED'
-  | 'SUSPENDED'
-  | 'PENDING'
-  | 'REMOVED';
+  | "ACTIVE"
+  | "INACTIVE"
+  | "DISABLED"
+  | "SUSPENDED"
+  | "PENDING"
+  | "REMOVED";
 
 export interface AdminCustomerListItem {
   id: string;
@@ -612,9 +693,10 @@ export interface AdminCustomerDetail {
 
 export interface UpdateCustomerStatusDto {
   status: CustomerAccountStatus;
+  reason?: string;
 }
 
-export type ProductTagStatus = 'ACTIVE' | 'DISABLED' | 'REMOVED';
+export type ProductTagStatus = "ACTIVE" | "DISABLED" | "REMOVED";
 
 export interface ProductTag {
   id: string;
