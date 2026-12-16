@@ -1,28 +1,45 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { Users, Store, LayoutGrid, Clock, ArrowRight, Package } from 'lucide-react';
+import React from "react";
+import Link from "next/link";
+import {
+  Users,
+  Store,
+  LayoutGrid,
+  Clock,
+  ArrowRight,
+  Package,
+  Banknote,
+} from "lucide-react";
 import {
   useAdminSellers,
   useAdminShops,
   useAdminCategories,
   useAdminProducts,
-} from '@/hooks/queries/useMarketplaceQueries';
-import { FeatureUnavailable } from '@/components/ui/FeatureUnavailable';
+  usePlatformSettings,
+} from "@/hooks/queries/useMarketplaceQueries";
+import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
+import { formatPKR } from "@/lib/format";
 
 export function SuperAdminDashboard() {
   const { data: sellersAll } = useAdminSellers({ limit: 1 });
-  const { data: sellersPending } = useAdminSellers({ limit: 1, status: 'PENDING' });
+  const { data: sellersPending } = useAdminSellers({
+    limit: 1,
+    status: "PENDING",
+  });
   const { data: shopsAll } = useAdminShops({ limit: 1 });
   const { data: catsAll } = useAdminCategories();
   const { data: productsAll } = useAdminProducts();
+  const { data: platformSettingsRes } = usePlatformSettings();
 
   const totalSellers = sellersAll?.meta?.total ?? sellersAll?.data?.length ?? 0;
-  const pendingSellers = sellersPending?.meta?.total ?? sellersPending?.data?.length ?? 0;
+  const pendingSellers =
+    sellersPending?.meta?.total ?? sellersPending?.data?.length ?? 0;
   const totalShops = shopsAll?.meta?.total ?? shopsAll?.data?.length ?? 0;
   const totalCategories = catsAll?.meta?.total ?? catsAll?.data?.length ?? 0;
-  const totalProducts = productsAll?.meta?.total ?? productsAll?.data?.length ?? 0;
+  const totalProducts =
+    productsAll?.meta?.total ?? productsAll?.data?.length ?? 0;
+  const platformFee = platformSettingsRes?.data?.platformFee;
 
   return (
     <div className="space-y-6">
@@ -45,7 +62,7 @@ export function SuperAdminDashboard() {
       </div>
 
       {/* Live Governance Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <Link
           href="/admin/sellers"
           className="rounded-2xl border border-border-slate bg-surface-card p-5 shadow-[var(--shadow-level-1)] hover:border-primary/40 transition-colors space-y-2"
@@ -108,6 +125,19 @@ export function SuperAdminDashboard() {
           </div>
           <p className="font-display font-bold text-2xl text-on-surface tabular-nums">
             {totalProducts}
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/settings"
+          className="rounded-2xl border border-border-slate bg-surface-card p-5 shadow-[var(--shadow-level-1)] hover:border-primary/40 transition-colors space-y-2"
+        >
+          <div className="flex items-center justify-between text-xs font-semibold text-text-muted">
+            <span>Fixed Platform Fee</span>
+            <Banknote className="w-4 h-4 text-primary" />
+          </div>
+          <p className="font-display font-bold text-2xl text-on-surface tabular-nums">
+            {platformFee !== undefined ? formatPKR(platformFee) : "—"}
           </p>
         </Link>
       </div>

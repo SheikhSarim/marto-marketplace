@@ -40,6 +40,7 @@ import {
   AdminCategoryQueryParams,
   AdminModerationProductStatus,
   AdminProductQueryParams,
+  UpdatePlatformFeeDto,
 } from "@/types";
 
 export const queryKeys = {
@@ -92,6 +93,7 @@ export const queryKeys = {
   myProfile: ["myProfile"] as const,
   customerAddresses: ["customerAddresses"] as const,
   customerAddressDetail: (id: string) => ["customerAddress", id] as const,
+  platformSettings: ["platformSettings"] as const,
 };
 
 // User Profile & Email Change Queries & Mutations (Customer & Seller)
@@ -927,4 +929,27 @@ export function useAdminProductTagMutations() {
       },
     }),
   };
+}
+
+// Platform Settings
+export function usePlatformSettings(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.platformSettings,
+    queryFn: () => adminService.getPlatformSettings(),
+    enabled,
+  });
+}
+
+export function useUpdatePlatformFee() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (dto: UpdatePlatformFeeDto) =>
+      adminService.updatePlatformFee(dto),
+    onSuccess: (res) => {
+      if (res?.data) {
+        qc.setQueryData(queryKeys.platformSettings, res);
+      }
+      qc.invalidateQueries({ queryKey: queryKeys.platformSettings });
+    },
+  });
 }

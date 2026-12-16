@@ -12,8 +12,48 @@ import {
   CustomerAccountStatus,
   AdminCustomerListItem,
   AdminCustomerDetail,
+  UpdatePlatformFeeDto,
 } from "@/types";
+function normalizePlatformSettings(raw: unknown): PlatformSettings {
+  const outer =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const data =
+    outer.data && typeof outer.data === "object"
+      ? (outer.data as Record<string, unknown>)
+      : outer;
 
+  const rawFee = data.platformFee ?? data.platform_fee;
+  const parsedFee = typeof rawFee === "number" ? rawFee : Number(rawFee);
+  const platformFee =
+    Number.isFinite(parsedFee) && parsedFee >= 0 ? parsedFee : 10;
+
+  const currency =
+    typeof data.currency === "string" && data.currency.trim()
+      ? data.currency.trim().toUpperCase()
+      : "PKR";
+
+  const updatedAt =
+    typeof data.updatedAt === "string" && data.updatedAt.trim()
+      ? data.updatedAt.trim()
+      : typeof data.updated_at === "string" && data.updated_at.trim()
+        ? data.updated_at.trim()
+        : undefined;
+
+  const createdAt =
+    typeof data.createdAt === "string" && data.createdAt.trim()
+      ? data.createdAt.trim()
+      : typeof data.created_at === "string" && data.created_at.trim()
+        ? data.created_at.trim()
+        : undefined;
+
+  return {
+    id: typeof data.id === "string" ? data.id : undefined,
+    platformFee,
+    currency,
+    createdAt,
+    updatedAt,
+  };
+}
 export interface AdminDashboardMetrics {
   totalSellers: number;
   activeSellers: number;
@@ -43,14 +83,43 @@ export const adminService = {
   },
 
   async getPlatformSettings(): Promise<ApiResponse<PlatformSettings>> {
-    throw new ApiNotAvailableError(
-      "PLATFORM_SETTINGS",
-      ENDPOINTS.PLATFORM_SETTINGS.method,
+    const res = await apiClient.get<ApiResponse<unknown> | unknown>(
       ENDPOINTS.PLATFORM_SETTINGS.path,
-      "Platform configuration and statutory fee rules endpoint is not yet published.",
     );
+    const rec =
+      res && typeof res === "object" ? (res as Record<string, unknown>) : {};
+    return {
+      success: typeof rec.success === "boolean" ? rec.success : true,
+      statusCode: typeof rec.statusCode === "number" ? rec.statusCode : 200,
+      message:
+        typeof rec.message === "string" && rec.message.trim()
+          ? rec.message.trim()
+          : "Platform settings retrieved successfully.",
+      data: normalizePlatformSettings(res),
+      timestamp: typeof rec.timestamp === "string" ? rec.timestamp : undefined,
+    };
   },
 
+  async updatePlatformFee(
+    dto: UpdatePlatformFeeDto,
+  ): Promise<ApiResponse<PlatformSettings>> {
+    const res = await apiClient.patch<ApiResponse<unknown> | unknown>(
+      ENDPOINTS.PLATFORM_SETTINGS_UPDATE_FEE.path,
+      { platformFee: dto.platformFee },
+    );
+    const rec =
+      res && typeof res === "object" ? (res as Record<string, unknown>) : {};
+    return {
+      success: typeof rec.success === "boolean" ? rec.success : true,
+      statusCode: typeof rec.statusCode === "number" ? rec.statusCode : 200,
+      message:
+        typeof rec.message === "string" && rec.message.trim()
+          ? rec.message.trim()
+          : "Platform fee updated successfully.",
+      data: normalizePlatformSettings(res),
+      timestamp: typeof rec.timestamp === "string" ? rec.timestamp : undefined,
+    };
+  },
   async getAuditLogs(): Promise<ApiResponse<AuditLog[]>> {
     throw new ApiNotAvailableError(
       "AUDIT_LOGS",

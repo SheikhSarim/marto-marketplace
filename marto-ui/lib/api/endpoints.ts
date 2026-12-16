@@ -597,7 +597,19 @@ export const ENDPOINTS = {
     description:
       "Replace global product tag assignments for a platform category",
   },
-
+  // Platform Settings
+  PLATFORM_SETTINGS: {
+    method: "GET",
+    path: "admin/platform-settings",
+    available: true,
+    description: "Retrieve current marketplace platform settings and fixed fee",
+  },
+  PLATFORM_SETTINGS_UPDATE_FEE: {
+    method: "PATCH",
+    path: "/admin/platform-settings/platform-fee",
+    available: true,
+    description: "Update fixed marketplace platform fee in PKR",
+  },
   // =========================================================================
   // NOT YET IN OPENAPI SPECIFICATION (available: false -> <FeatureUnavailable />)
   // =========================================================================
@@ -650,12 +662,7 @@ export const ENDPOINTS = {
     available: false,
     description: "Admin platform GMV, order & fee analytics",
   },
-  PLATFORM_SETTINGS: {
-    method: "GET",
-    path: "/admin/settings",
-    available: false,
-    description: "Platform fee & marketplace governance rules",
-  },
+
   AUDIT_LOGS: {
     method: "GET",
     path: "/admin/audit-logs",

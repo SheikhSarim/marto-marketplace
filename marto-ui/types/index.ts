@@ -355,16 +355,28 @@ export interface Order {
 }
 
 export interface PlatformSettings {
-  platformName: string;
+  id?: string;
+  platformFee: number;
   currency: string;
-  platformFeePerOrder: number;
-  sellerApprovalRequired: boolean;
-  multiSellerCartEnabled: boolean;
-  codEnabled: boolean;
-  onlinePaymentEnabled: boolean;
-  supportEmail: string;
-  supportPhone: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
+
+export interface UpdatePlatformFeeDto {
+  platformFee: number;
+}
+
+// export interface PlatformSettings {
+//   platformName: string;
+//   currency: string;
+//   platformFeePerOrder: number;
+//   sellerApprovalRequired: boolean;
+//   multiSellerCartEnabled: boolean;
+//   codEnabled: boolean;
+//   onlinePaymentEnabled: boolean;
+//   supportEmail: string;
+//   supportPhone: string;
+// }
 
 export interface AuditLog {
   id: string;

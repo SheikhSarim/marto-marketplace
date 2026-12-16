@@ -310,3 +310,10 @@ export const productTagSchema = z.object({
 export const updateProductTagStatusSchema = z.object({
   status: z.enum(["ACTIVE", "DISABLED", "REMOVED"]),
 });
+
+export const updatePlatformFeeSchema = z.object({
+  platformFee: z
+    .number({ message: "Platform fee must be a whole number." })
+    .int("Platform fee must be a whole number (decimals are not allowed).")
+    .min(1, "Platform fee must be at least 1 PKR."),
+});
