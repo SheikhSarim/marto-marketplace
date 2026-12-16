@@ -266,6 +266,21 @@ export function normalizeBackendProduct(raw: unknown): Product {
     (typeof sellerUserObj.email === "string" && sellerUserObj.email) ||
     undefined;
 
+  const rawRemovedBy =
+    typeof p.removed_by === "string" && p.removed_by.trim()
+      ? p.removed_by.trim().toUpperCase()
+      : null;
+  const removedBy: "SELLER" | "ADMIN" | null =
+    rawRemovedBy === "SELLER" || rawRemovedBy === "ADMIN" ? rawRemovedBy : null;
+  const removedAt =
+    typeof p.removed_at === "string" && p.removed_at.trim()
+      ? p.removed_at.trim()
+      : null;
+  const disabledBy =
+    typeof p.disabled_by === "string" && p.disabled_by.trim()
+      ? p.disabled_by.trim()
+      : null;
+
   return {
     id: String(p.id || ""),
     sellerId: String(
@@ -695,6 +710,16 @@ export const productService = {
     const response = await apiClient.patch<ApiResponse<unknown>>(
       `/admin/products/${encodeURIComponent(productId)}/status`,
       { status },
+    );
+    return {
+      ...(asRecord(response) as unknown as ApiResponse<Product>),
+      data: normalizeBackendProduct(response),
+    };
+  },
+
+  async restoreAdminProduct(productId: string): Promise<ApiResponse<Product>> {
+    const response = await apiClient.patch<ApiResponse<unknown>>(
+      `/admin/products/${encodeURIComponent(productId)}/restore`,
     );
     return {
       ...(asRecord(response) as unknown as ApiResponse<Product>),

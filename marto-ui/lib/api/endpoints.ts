@@ -505,6 +505,12 @@ export const ENDPOINTS = {
     available: true,
     description: "Update product moderation status (ACTIVE, DISABLED, REMOVED)",
   },
+  ADMIN_PRODUCT_RESTORE: {
+    method: "PATCH",
+    path: "/admin/products/:id/restore",
+    available: true,
+    description: "Restore a removed product and move it to draft",
+  },
 
   // Admin Customers
   ADMIN_CUSTOMERS: {

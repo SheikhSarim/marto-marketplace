@@ -76,6 +76,8 @@ export const queryKeys = {
   adminShopDetail: (shopId: string) => ["adminShopDetail", shopId] as const,
   adminProducts: (params?: AdminProductQueryParams) =>
     ["adminProducts", params ?? null] as const,
+  adminProductDetail: (productId: string) =>
+    ["adminProductDetail", productId] as const,
   adminProductCategories: (params?: AdminCategoryQueryParams) =>
     ["adminProductCategories", params ?? null] as const,
   adminPlatformCategories: (params?: AdminCategoryQueryParams) =>
@@ -711,7 +713,12 @@ export function useAdminProductDetail(
 
 export function useAdminProductMutations() {
   const qc = useQueryClient();
-
+  const invalidateProduct = (productId: string) => {
+    qc.invalidateQueries({ queryKey: ["adminProducts"] });
+    qc.invalidateQueries({ queryKey: queryKeys.adminProductDetail(productId) });
+    qc.invalidateQueries({ queryKey: ["publicProducts"] });
+    qc.invalidateQueries({ queryKey: queryKeys.publicProduct(productId) });
+  };
   return {
     updateProductStatus: useMutation({
       mutationFn: ({
@@ -731,6 +738,11 @@ export function useAdminProductMutations() {
           queryKey: queryKeys.publicProduct(vars.productId),
         });
       },
+    }),
+    restoreProduct: useMutation({
+      mutationFn: (productId: string) =>
+        productService.restoreAdminProduct(productId),
+      onSuccess: (_res, productId) => invalidateProduct(productId),
     }),
   };
 }

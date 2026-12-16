@@ -87,6 +87,21 @@ function extractResponseMessage(res: unknown, fallback: string): string {
   return fallback;
 }
 
+function formatRemovalActor(removedBy?: "SELLER" | "ADMIN" | null): string | null {
+  if (!removedBy) return null;
+  if (removedBy === "SELLER") return "Removed by Seller";
+  if (removedBy === "ADMIN") return "Removed by Admin";
+  return null;
+}
+
+function formatDisabledActor(disabledBy?: string | null): string | null {
+  if (!disabledBy || !disabledBy.trim()) return null;
+  const normalized = disabledBy.trim().toUpperCase();
+  if (normalized === "SELLER") return "Disabled by Seller";
+  if (normalized === "ADMIN") return "Disabled by Admin";
+  return `Disabled by ${disabledBy.trim()}`;
+}
+
 export function AdminProductsManager() {
   // Filter & query state aligned strictly with OpenAPI GET /api/v1/admin/products
   const [statusFilter, setStatusFilter] = useState<ProductStatus | "">("");
@@ -113,6 +128,8 @@ export function AdminProductsManager() {
     product: Product;
     nextStatus: Extract<AdminModerationProductStatus, "DISABLED" | "REMOVED">;
   } | null>(null);
+  const [restoreConfirmProduct, setRestoreConfirmProduct] =
+    useState<Product | null>(null);
 
   // Debounce min/max price inputs
   useEffect(() => {
@@ -215,13 +232,13 @@ export function AdminProductsManager() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (detailSeed && !moderationConfirm) {
+      if (detailSeed && !moderationConfirm && !restoreConfirmProduct) {
         setDetailSeed(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [detailSeed, moderationConfirm]);
+  }, [detailSeed, moderationConfirm, restoreConfirmProduct]);
 
   const products = productsRes?.data || [];
   const meta = productsRes?.meta;
@@ -231,13 +248,13 @@ export function AdminProductsManager() {
 
   const hasActiveFilters = Boolean(
     statusFilter ||
-    availabilityFilter ||
-    primaryCategoryId ||
-    shopCategoryId ||
-    minPriceInput.trim() ||
-    maxPriceInput.trim() ||
-    selectedTagIds.length > 0 ||
-    sortBy !== "product.created_at",
+      availabilityFilter ||
+      primaryCategoryId ||
+      shopCategoryId ||
+      minPriceInput.trim() ||
+      maxPriceInput.trim() ||
+      selectedTagIds.length > 0 ||
+      sortBy !== "product.created_at",
   );
 
   const resetFilters = () => {
@@ -303,6 +320,40 @@ export function AdminProductsManager() {
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to update product status.",
+      );
+    } finally {
+      setPendingActionId(null);
+    }
+  };
+
+  const handleRestoreProduct = async (product: Product) => {
+    setPendingActionId(product.id);
+    try {
+      const res = await mutations.restoreProduct.mutateAsync(product.id);
+      if (detailSeed?.id === product.id) {
+        if (res.data?.id) {
+          setDetailSeed(res.data);
+        } else {
+          setDetailSeed({
+            ...product,
+            status: "DRAFT",
+            removed_by: null,
+            removed_at: null,
+          });
+        }
+      }
+      toast.success(
+        extractResponseMessage(
+          res,
+          `"${product.name}" restored to Draft. The seller can review and activate it.`,
+        ),
+      );
+      setRestoreConfirmProduct(null);
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Failed to restore product to Draft.",
       );
     } finally {
       setPendingActionId(null);
@@ -412,7 +463,40 @@ export function AdminProductsManager() {
     {
       key: "status",
       header: "Status",
-      render: (row) => <StatusBadge status={row.status} />,
+      render: (row) => {
+        const removalActorLabel =
+          row.status === "REMOVED" ? formatRemovalActor(row.removed_by) : null;
+        const disabledActorLabel =
+          row.status === "DISABLED"
+            ? formatDisabledActor(row.disabled_by)
+            : null;
+
+        return (
+          <div className="space-y-1 min-w-[140px]">
+            <StatusBadge status={row.status} />
+            {row.status === "REMOVED" &&
+              (removalActorLabel || row.removed_at) && (
+                <div className="text-[11px] text-text-muted leading-snug space-y-0.5">
+                  {removalActorLabel && (
+                    <p className="font-medium text-on-surface-variant">
+                      {removalActorLabel}
+                    </p>
+                  )}
+                  {row.removed_at && (
+                    <p className="tabular-nums">
+                      {formatDateTime(row.removed_at)}
+                    </p>
+                  )}
+                </div>
+              )}
+            {row.status === "DISABLED" && disabledActorLabel && (
+              <p className="text-[11px] font-medium text-text-muted leading-snug">
+                {disabledActorLabel}
+              </p>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: "actions",
@@ -420,7 +504,9 @@ export function AdminProductsManager() {
       align: "right",
       render: (row) => {
         const isBusy =
-          mutations.updateProductStatus.isPending && pendingActionId === row.id;
+          (mutations.updateProductStatus.isPending ||
+            mutations.restoreProduct.isPending) &&
+          pendingActionId === row.id;
 
         return (
           <div
@@ -439,58 +525,83 @@ export function AdminProductsManager() {
               <span className="sr-only sm:not-sr-only">View</span>
             </Button>
 
-            {row.status !== "ACTIVE" && (
+            {row.status === "REMOVED" ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={isBusy}
-                onClick={() => applyProductStatus(row, "ACTIVE")}
-                title="Activate product"
-                className="text-status-success border-emerald-200 hover:bg-emerald-50"
+                onClick={() => setRestoreConfirmProduct(row)}
+                title="Restore removed product back to Draft"
+                className="text-primary border-primary/30 hover:bg-primary/5"
               >
                 {isBusy ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3.5 h-3.5" />
                 )}
-                <span>Activate</span>
+                <span>Restore to Draft</span>
               </Button>
-            )}
+            ) : (
+              <>
+                {row.status !== "ACTIVE" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => applyProductStatus(row, "ACTIVE")}
+                    title="Activate product"
+                    className="text-status-success border-emerald-200 hover:bg-emerald-50"
+                  >
+                    {isBusy ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    )}
+                    <span>Activate</span>
+                  </Button>
+                )}
 
-            {(row.status === "ACTIVE" ||
-              row.status === "DRAFT" ||
-              row.status === "OUT_OF_STOCK") && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isBusy}
-                onClick={() =>
-                  setModerationConfirm({ product: row, nextStatus: "DISABLED" })
-                }
-                title="Disable product"
-                className="text-amber-700 border-amber-200 hover:bg-amber-50"
-              >
-                <Ban className="w-3.5 h-3.5" />
-                <span>Disable</span>
-              </Button>
-            )}
+                {(row.status === "ACTIVE" ||
+                  row.status === "DRAFT" ||
+                  row.status === "OUT_OF_STOCK") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() =>
+                      setModerationConfirm({
+                        product: row,
+                        nextStatus: "DISABLED",
+                      })
+                    }
+                    title="Disable product"
+                    className="text-amber-700 border-amber-200 hover:bg-amber-50"
+                  >
+                    <Ban className="w-3.5 h-3.5" />
+                    <span>Disable</span>
+                  </Button>
+                )}
 
-            {row.status !== "REMOVED" && (
-              <Button
-                type="button"
-                variant="destructive-outline"
-                size="sm"
-                disabled={isBusy}
-                onClick={() =>
-                  setModerationConfirm({ product: row, nextStatus: "REMOVED" })
-                }
-                title="Remove product"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Remove</span>
-              </Button>
+                <Button
+                  type="button"
+                  variant="destructive-outline"
+                  size="sm"
+                  disabled={isBusy}
+                  onClick={() =>
+                    setModerationConfirm({
+                      product: row,
+                      nextStatus: "REMOVED",
+                    })
+                  }
+                  title="Remove product"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove</span>
+                </Button>
+              </>
             )}
           </div>
         );
@@ -504,7 +615,8 @@ export function AdminProductsManager() {
     detailImages[activeImageIndex] || detailImages[0] || null;
   const isDetailActionPending =
     Boolean(activeDetail) &&
-    mutations.updateProductStatus.isPending &&
+    (mutations.updateProductStatus.isPending ||
+      mutations.restoreProduct.isPending) &&
     pendingActionId === activeDetail?.id;
 
   return (
@@ -917,6 +1029,43 @@ export function AdminProductsManager() {
                 />
               )}
 
+              {/* Removal / Disable Moderation Audit Notice */}
+              {activeDetail.status === "REMOVED" && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-rose-800">
+                      {formatRemovalActor(activeDetail.removed_by) ||
+                        "Removed Product"}
+                    </span>
+                    {activeDetail.removed_at && (
+                      <span className="text-rose-700/90 tabular-nums">
+                        {formatDateTime(activeDetail.removed_at)}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-rose-900/80 leading-relaxed">
+                    Direct status updates are unavailable while a product is
+                    removed. Restoring moves this product back to{" "}
+                    <span className="font-semibold">DRAFT</span> (not ACTIVE) so
+                    the seller can review and activate it through the normal
+                    activation flow.
+                  </p>
+                </div>
+              )}
+
+              {activeDetail.status === "DISABLED" &&
+                activeDetail.disabled_by && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-1">
+                    <p className="text-xs font-semibold text-amber-900">
+                      {formatDisabledActor(activeDetail.disabled_by)}
+                    </p>
+                    <p className="text-xs text-amber-800/85 leading-relaxed">
+                      This listing is currently hidden from customer storefronts
+                      until activated.
+                    </p>
+                  </div>
+                )}
+
               {/* Gallery */}
               <div className="space-y-3">
                 <div className="relative w-full aspect-[4/3] rounded-xl border border-border-slate bg-surface-container-low overflow-hidden">
@@ -1029,9 +1178,9 @@ export function AdminProductsManager() {
                 </div>
                 {Boolean(
                   activeDetail.sale_starts_at ||
-                  activeDetail.sale_ends_at ||
-                  activeDetail.is_prepaid_only ||
-                  activeDetail.weightKg,
+                    activeDetail.sale_ends_at ||
+                    activeDetail.is_prepaid_only ||
+                    activeDetail.weightKg,
                 ) && (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted pt-1">
                     {activeDetail.weightKg !== undefined && (
@@ -1168,6 +1317,45 @@ export function AdminProductsManager() {
                       {formatDateTime(activeDetail.updatedAt)}
                     </span>
                   </div>
+                  {activeDetail.status === "REMOVED" && (
+                    <>
+                      <div>
+                        <span className="text-text-muted block">Removed By</span>
+                        <span className="font-medium text-on-surface mt-0.5 block">
+                          {activeDetail.removed_by === "SELLER"
+                            ? "Seller"
+                            : activeDetail.removed_by === "ADMIN"
+                              ? "Admin"
+                              : "—"}
+                        </span>
+                      </div>
+                      {activeDetail.removed_at && (
+                        <div>
+                          <span className="text-text-muted block">
+                            Removed At
+                          </span>
+                          <span className="font-medium text-on-surface tabular-nums mt-0.5 block">
+                            {formatDateTime(activeDetail.removed_at)}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {activeDetail.status === "DISABLED" &&
+                    activeDetail.disabled_by && (
+                      <div>
+                        <span className="text-text-muted block">
+                          Disabled By
+                        </span>
+                        <span className="font-medium text-on-surface mt-0.5 block">
+                          {activeDetail.disabled_by.toUpperCase() === "SELLER"
+                            ? "Seller"
+                            : activeDetail.disabled_by.toUpperCase() === "ADMIN"
+                              ? "Admin"
+                              : activeDetail.disabled_by}
+                        </span>
+                      </div>
+                    )}
                 </div>
               </div>
 
@@ -1185,60 +1373,79 @@ export function AdminProductsManager() {
 
             {/* Sticky Drawer Footer Moderation Actions */}
             <div className="p-4 border-t border-border-slate bg-surface-page flex flex-wrap items-center justify-end gap-2">
-              {activeDetail.status !== "ACTIVE" && (
+              {activeDetail.status === "REMOVED" ? (
                 <Button
                   type="button"
                   variant="pill"
                   size="sm"
                   disabled={isDetailActionPending}
-                  onClick={() => applyProductStatus(activeDetail, "ACTIVE")}
+                  onClick={() => setRestoreConfirmProduct(activeDetail)}
                 >
                   {isDetailActionPending ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <RotateCcw className="w-3.5 h-3.5" />
                   )}
-                  <span>Activate Product</span>
+                  <span>Restore to Draft</span>
                 </Button>
-              )}
+              ) : (
+                <>
+                  {activeDetail.status !== "ACTIVE" && (
+                    <Button
+                      type="button"
+                      variant="pill"
+                      size="sm"
+                      disabled={isDetailActionPending}
+                      onClick={() =>
+                        applyProductStatus(activeDetail, "ACTIVE")
+                      }
+                    >
+                      {isDetailActionPending ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>Activate Product</span>
+                    </Button>
+                  )}
 
-              {(activeDetail.status === "ACTIVE" ||
-                activeDetail.status === "DRAFT" ||
-                activeDetail.status === "OUT_OF_STOCK") && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isDetailActionPending}
-                  onClick={() =>
-                    setModerationConfirm({
-                      product: activeDetail,
-                      nextStatus: "DISABLED",
-                    })
-                  }
-                  className="text-amber-700 border-amber-200 hover:bg-amber-50"
-                >
-                  <Ban className="w-3.5 h-3.5" />
-                  <span>Disable</span>
-                </Button>
-              )}
+                  {(activeDetail.status === "ACTIVE" ||
+                    activeDetail.status === "DRAFT" ||
+                    activeDetail.status === "OUT_OF_STOCK") && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isDetailActionPending}
+                      onClick={() =>
+                        setModerationConfirm({
+                          product: activeDetail,
+                          nextStatus: "DISABLED",
+                        })
+                      }
+                      className="text-amber-700 border-amber-200 hover:bg-amber-50"
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                      <span>Disable</span>
+                    </Button>
+                  )}
 
-              {activeDetail.status !== "REMOVED" && (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  disabled={isDetailActionPending}
-                  onClick={() =>
-                    setModerationConfirm({
-                      product: activeDetail,
-                      nextStatus: "REMOVED",
-                    })
-                  }
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Remove Product</span>
-                </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={isDetailActionPending}
+                    onClick={() =>
+                      setModerationConfirm({
+                        product: activeDetail,
+                        nextStatus: "REMOVED",
+                      })
+                    }
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Remove Product</span>
+                  </Button>
+                </>
               )}
             </div>
           </div>
@@ -1274,6 +1481,23 @@ export function AdminProductsManager() {
             moderationConfirm.product,
             moderationConfirm.nextStatus,
           );
+        }}
+      />
+
+      {/* Confirmation Dialog for Restoring Removed Product to Draft */}
+      <ConfirmDialog
+        open={Boolean(restoreConfirmProduct)}
+        onOpenChange={(open) => {
+          if (!open) setRestoreConfirmProduct(null);
+        }}
+        title="Restore Removed Product to Draft?"
+        description={`Restoring "${restoreConfirmProduct?.name || ""}" moves it back to DRAFT (not ACTIVE), so the seller can review and activate it through the normal activation flow.`}
+        confirmLabel="Restore to Draft"
+        variant="default"
+        isLoading={mutations.restoreProduct.isPending}
+        onConfirm={() => {
+          if (!restoreConfirmProduct) return;
+          handleRestoreProduct(restoreConfirmProduct);
         }}
       />
     </div>

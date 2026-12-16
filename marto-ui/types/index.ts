@@ -303,6 +303,9 @@ export interface Product {
   availability?: ProductAvailability;
   rating?: number;
   reviewsCount?: number;
+  removed_by?: "SELLER" | "ADMIN" | null;
+  removed_at?: string | null;
+  disabled_by?: "SELLER" | "ADMIN" | string | null;
   createdAt: string;
   updatedAt: string;
 }
