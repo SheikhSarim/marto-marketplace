@@ -21,6 +21,7 @@ import { ProductStatus } from '../../../common/enums/product-status.enum';
 import { DiscountType } from '../../../common/enums/discount-type.enum';
 import { DisabledBy } from '../../../common/enums/disable-by.enum';
 import { ProductSelectedTag } from 'src/modules/product-tags/entities/product-selected-tag.entity';
+import { ProductRemovedBy } from 'src/common/enums/product-removed-by.enum';
 
 @Entity({ name: 'products' })
 @Index('idx_products_seller_status', ['seller', 'status'])
@@ -212,6 +213,20 @@ export class Product {
     nullable: true,
   })
   disabled_by!: DisabledBy | null;
+
+  @Column({
+    type: 'enum',
+    enum: ProductRemovedBy,
+    enumName: 'product_removed_by_enum',
+    nullable: true,
+  })
+  removed_by!: ProductRemovedBy | null;
+
+  @Column({
+    type: 'timestamptz',
+    nullable: true,
+  })
+  removed_at!: Date | null;
 
   @Column({
     type: 'numeric',

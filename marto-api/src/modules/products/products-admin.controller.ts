@@ -67,10 +67,17 @@ export class ProductsAdminController {
       `Admin ${req.user.id} updating product ${id} status to ${dto.status}`,
     );
 
-    return this.productsService.updateAdminProductStatus(
-      req.user.id,
-      id,
-      dto,
-    );
+    return this.productsService.updateAdminProductStatus(req.user.id, id, dto);
+  }
+
+  @Patch(':id/restore')
+  @ApiOperation({
+    summary: 'Restore a removed product and move it to draft',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  restoreProduct(@Param('id', ParseUUIDPipe) id: string) {
+    this.logger.log(`Admin restoring removed product: ${id}`);
+
+    return this.productsService.restoreAdminProduct(id);
   }
 }

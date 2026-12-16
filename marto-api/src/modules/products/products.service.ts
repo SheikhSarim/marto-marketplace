@@ -39,6 +39,7 @@ import { CloudinaryUploadService } from '../../common/uploads/cloudinary-upload.
 import { CLOUDINARY_FOLDERS } from '../../common/uploads/path.constants';
 import type { UploadedImageFile } from '../../common/uploads/upload-file.type';
 import { UpdateAdminProductStatusDto } from './dto/update-admin-product-status.dto';
+import { ProductRemovedBy } from 'src/common/enums/product-removed-by.enum';
 
 const MAX_PRODUCT_IMAGES = 8;
 
@@ -528,6 +529,8 @@ export class ProductsService {
 
       status: product.status,
       disabled_by: product.disabled_by,
+      removed_by: product.removed_by,
+      removed_at: product.removed_at,
       rating_avg: product.rating_avg,
       rating_count: product.rating_count,
       sold_count: product.sold_count,
@@ -1061,6 +1064,16 @@ export class ProductsService {
       throw new NotFoundException('Product not found.');
     }
 
+    // Removed products must use the dedicated restore endpoint.
+    if (
+      product.status === ProductStatus.REMOVED &&
+      dto.status !== ProductStatus.REMOVED
+    ) {
+      throw new BadRequestException(
+        'Removed products must be restored before changing their status.',
+      );
+    }
+
     if (dto.status === ProductStatus.ACTIVE && product.stock_quantity === 0) {
       throw new BadRequestException(
         'Cannot activate a product without available stock.',
@@ -1069,9 +1082,19 @@ export class ProductsService {
 
     product.status = dto.status;
 
-    // Admin-controlled statuses cannot be overridden by the Seller.
-    product.disabled_by =
-      dto.status === ProductStatus.ACTIVE ? null : DisabledBy.ADMIN;
+    if (dto.status === ProductStatus.REMOVED) {
+      product.removed_by = ProductRemovedBy.ADMIN;
+      product.removed_at = new Date();
+      product.disabled_by = null;
+    } else if (dto.status === ProductStatus.DISABLED) {
+      product.disabled_by = DisabledBy.ADMIN;
+      product.removed_by = null;
+      product.removed_at = null;
+    } else if (dto.status === ProductStatus.ACTIVE) {
+      product.disabled_by = null;
+      product.removed_by = null;
+      product.removed_at = null;
+    }
 
     await this.productRepository.save(product);
 
@@ -1082,6 +1105,40 @@ export class ProductsService {
         id: product.id,
         status: product.status,
         disabled_by: product.disabled_by,
+        removed_by: product.removed_by,
+        removed_at: product.removed_at,
+      },
+    };
+  }
+
+  async restoreAdminProduct(productId: string) {
+    const product = await this.productRepository.findOne({
+      where: { id: productId },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Product not found.');
+    }
+
+    if (product.status !== ProductStatus.REMOVED) {
+      throw new BadRequestException('Only removed products can be restored.');
+    }
+
+    product.status = ProductStatus.DRAFT;
+    product.removed_by = null;
+    product.removed_at = null;
+    product.disabled_by = null;
+
+    await this.productRepository.save(product);
+
+    return {
+      success: true,
+      message: 'Product restored successfully and moved to draft.',
+      data: {
+        id: product.id,
+        status: product.status,
+        removed_by: product.removed_by,
+        removed_at: product.removed_at,
       },
     };
   }
@@ -1227,6 +1284,8 @@ export class ProductsService {
 
     product.status = ProductStatus.REMOVED;
     product.disabled_by = null;
+    product.removed_by = ProductRemovedBy.SELLER;
+    product.removed_at = new Date();
 
     await this.productRepository.save(product);
 
