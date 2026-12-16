@@ -23,6 +23,7 @@ export function StatusBadge({ status, size = 'sm', className }: StatusBadgeProps
     case 'PAID':
     case 'VERIFIED':
     case 'IN_STOCK':
+    case 'SETTLED':
       colorStyles = 'bg-emerald-500/10 text-emerald-700 border-emerald-500/25';
       dotColor = 'bg-status-success';
       break;
@@ -34,6 +35,7 @@ export function StatusBadge({ status, size = 'sm', className }: StatusBadgeProps
       break;
     case 'CONFIRMED':
     case 'READY_FOR_PICKUP':
+    case 'COLLECTED':
       colorStyles = 'bg-blue-500/12 text-blue-700 border-blue-500/25';
       dotColor = 'bg-status-info';
       break;
@@ -55,6 +57,7 @@ export function StatusBadge({ status, size = 'sm', className }: StatusBadgeProps
       dotColor = 'bg-status-danger';
       break;
     case 'INACTIVE':
+    case 'WAIVED':
       colorStyles = 'bg-slate-100 text-slate-700 border-slate-300';
       dotColor = 'bg-slate-500';
       break;

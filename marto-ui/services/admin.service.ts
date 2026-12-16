@@ -13,7 +13,274 @@ import {
   AdminCustomerListItem,
   AdminCustomerDetail,
   UpdatePlatformFeeDto,
+  PaginationMeta,
+  PlatformFeeStatus,
+  PlatformFeeTransaction,
+  PlatformFeeSellerRelation,
+  PlatformFeeQueryParams,
 } from "@/types";
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function normalizePlatformFeeStatus(raw: unknown): PlatformFeeStatus {
+  const s = typeof raw === "string" ? raw.trim().toUpperCase() : "PENDING";
+  if (
+    s === "COLLECTED" ||
+    s === "SETTLED" ||
+    s === "WAIVED" ||
+    s === "PENDING"
+  ) {
+    return s;
+  }
+  return "PENDING";
+}
+
+function normalizePlatformFeeTransaction(raw: unknown): PlatformFeeTransaction {
+  const outer = asRecord(raw);
+  const nestedData = asRecord(outer.data);
+  const rec = asRecord(
+    outer.platformFee ||
+      nestedData.platformFee ||
+      outer.transaction ||
+      nestedData.transaction ||
+      outer.data ||
+      outer,
+  );
+
+  const sellerRaw =
+    rec.seller && typeof rec.seller === "object" ? asRecord(rec.seller) : null;
+  const sellerUserRaw =
+    sellerRaw?.user && typeof sellerRaw.user === "object"
+      ? asRecord(sellerRaw.user)
+      : null;
+  const orderRaw =
+    rec.order && typeof rec.order === "object" ? asRecord(rec.order) : {};
+  const shopRaw =
+    rec.shop && typeof rec.shop === "object" ? asRecord(rec.shop) : {};
+
+  const seller: PlatformFeeSellerRelation | null = sellerRaw
+    ? {
+        id: String(sellerRaw.id || rec.sellerId || rec.seller_id || ""),
+        userId:
+          typeof sellerRaw.user_id === "string"
+            ? sellerRaw.user_id
+            : typeof sellerRaw.userId === "string"
+              ? sellerRaw.userId
+              : undefined,
+        name:
+          (typeof sellerUserRaw?.name === "string" && sellerUserRaw.name) ||
+          (typeof sellerRaw.name === "string" && sellerRaw.name) ||
+          undefined,
+        businessName:
+          (typeof sellerRaw.business_name === "string" &&
+            sellerRaw.business_name) ||
+          (typeof sellerRaw.businessName === "string" &&
+            sellerRaw.businessName) ||
+          undefined,
+        business_name:
+          typeof sellerRaw.business_name === "string"
+            ? sellerRaw.business_name
+            : undefined,
+        businessEmail:
+          (typeof sellerRaw.business_email === "string" &&
+            sellerRaw.business_email) ||
+          (typeof sellerRaw.businessEmail === "string" &&
+            sellerRaw.businessEmail) ||
+          (typeof sellerUserRaw?.email === "string" && sellerUserRaw.email) ||
+          undefined,
+        business_email:
+          typeof sellerRaw.business_email === "string"
+            ? sellerRaw.business_email
+            : undefined,
+        businessPhone:
+          (typeof sellerRaw.business_phone === "string" &&
+            sellerRaw.business_phone) ||
+          (typeof sellerRaw.businessPhone === "string" &&
+            sellerRaw.businessPhone) ||
+          undefined,
+        business_phone:
+          typeof sellerRaw.business_phone === "string"
+            ? sellerRaw.business_phone
+            : undefined,
+        city: typeof sellerRaw.city === "string" ? sellerRaw.city : undefined,
+        status:
+          typeof sellerRaw.status === "string" ? sellerRaw.status : undefined,
+        user: sellerUserRaw
+          ? {
+              id:
+                typeof sellerUserRaw.id === "string"
+                  ? sellerUserRaw.id
+                  : undefined,
+              name:
+                typeof sellerUserRaw.name === "string"
+                  ? sellerUserRaw.name
+                  : undefined,
+              email:
+                typeof sellerUserRaw.email === "string"
+                  ? sellerUserRaw.email
+                  : undefined,
+              phone:
+                typeof sellerUserRaw.phone === "string"
+                  ? sellerUserRaw.phone
+                  : null,
+            }
+          : undefined,
+      }
+    : null;
+
+  const rawAmount =
+    rec.amount ??
+    rec.fee_amount ??
+    rec.feeAmount ??
+    rec.platform_fee ??
+    rec.platformFee ??
+    0;
+  const parsedAmount =
+    typeof rawAmount === "number" ? rawAmount : Number(rawAmount);
+
+  const reference =
+    (typeof rec.reference === "string" && rec.reference.trim()) ||
+    (typeof rec.transaction_reference === "string" &&
+      rec.transaction_reference.trim()) ||
+    (typeof rec.transactionReference === "string" &&
+      rec.transactionReference.trim()) ||
+    (typeof rec.transaction_id === "string" && rec.transaction_id.trim()) ||
+    (typeof rec.transactionId === "string" && rec.transactionId.trim()) ||
+    undefined;
+
+  const orderId =
+    (typeof rec.order_id === "string" && rec.order_id.trim()) ||
+    (typeof rec.orderId === "string" && rec.orderId.trim()) ||
+    (typeof orderRaw.id === "string" && orderRaw.id.trim()) ||
+    undefined;
+
+  const orderNumber =
+    (typeof rec.order_number === "string" && rec.order_number.trim()) ||
+    (typeof rec.orderNumber === "string" && rec.orderNumber.trim()) ||
+    (typeof orderRaw.order_number === "string" &&
+      orderRaw.order_number.trim()) ||
+    (typeof orderRaw.orderNumber === "string" && orderRaw.orderNumber.trim()) ||
+    undefined;
+
+  return {
+    id: String(rec.id || ""),
+    reference,
+    transactionId:
+      (typeof rec.transaction_id === "string" && rec.transaction_id) ||
+      (typeof rec.transactionId === "string" && rec.transactionId) ||
+      undefined,
+    orderId,
+    orderNumber,
+    sellerId:
+      (typeof rec.seller_id === "string" && rec.seller_id) ||
+      (typeof rec.sellerId === "string" && rec.sellerId) ||
+      seller?.id ||
+      undefined,
+    seller,
+    shopId:
+      (typeof rec.shop_id === "string" && rec.shop_id) ||
+      (typeof rec.shopId === "string" && rec.shopId) ||
+      (typeof shopRaw.id === "string" && shopRaw.id) ||
+      undefined,
+    shopName:
+      (typeof rec.shop_name === "string" && rec.shop_name) ||
+      (typeof rec.shopName === "string" && rec.shopName) ||
+      (typeof shopRaw.name === "string" && shopRaw.name) ||
+      undefined,
+    amount: Number.isFinite(parsedAmount) ? parsedAmount : 0,
+    currency:
+      typeof rec.currency === "string" && rec.currency.trim()
+        ? rec.currency.trim().toUpperCase()
+        : "PKR",
+    status: normalizePlatformFeeStatus(rec.status),
+    notes:
+      (typeof rec.notes === "string" && rec.notes) ||
+      (typeof rec.note === "string" && rec.note) ||
+      undefined,
+    description:
+      typeof rec.description === "string" ? rec.description : undefined,
+    collectedAt:
+      typeof rec.collected_at === "string"
+        ? rec.collected_at
+        : typeof rec.collectedAt === "string"
+          ? rec.collectedAt
+          : null,
+    settledAt:
+      typeof rec.settled_at === "string"
+        ? rec.settled_at
+        : typeof rec.settledAt === "string"
+          ? rec.settledAt
+          : null,
+    waivedAt:
+      typeof rec.waived_at === "string"
+        ? rec.waived_at
+        : typeof rec.waivedAt === "string"
+          ? rec.waivedAt
+          : null,
+    created_at:
+      typeof rec.created_at === "string"
+        ? rec.created_at
+        : typeof rec.createdAt === "string"
+          ? rec.createdAt
+          : undefined,
+    updated_at:
+      typeof rec.updated_at === "string"
+        ? rec.updated_at
+        : typeof rec.updatedAt === "string"
+          ? rec.updatedAt
+          : undefined,
+  };
+}
+
+function extractFeeItems(response: unknown): unknown[] {
+  if (Array.isArray(response)) return response;
+  const r = asRecord(response);
+  if (Array.isArray(r.data)) return r.data;
+  if (Array.isArray(r.items)) return r.items;
+  if (Array.isArray(r.platformFees)) return r.platformFees;
+  const nested = asRecord(r.data);
+  if (Array.isArray(nested.items)) return nested.items;
+  if (Array.isArray(nested.transactions)) return nested.transactions;
+  if (Array.isArray(nested.platformFees)) return nested.platformFees;
+  return [];
+}
+
+function extractFeePaginationMeta(
+  response: unknown,
+): PaginationMeta | undefined {
+  const r = asRecord(response);
+  const nested = asRecord(r.data);
+  const rawMeta =
+    (r.meta && typeof r.meta === "object" ? asRecord(r.meta) : null) ||
+    (nested.meta && typeof nested.meta === "object"
+      ? asRecord(nested.meta)
+      : null) ||
+    (r.pagination && typeof r.pagination === "object"
+      ? asRecord(r.pagination)
+      : null);
+
+  if (!rawMeta) return undefined;
+
+  return {
+    total: typeof rawMeta.total === "number" ? rawMeta.total : undefined,
+    page: typeof rawMeta.page === "number" ? rawMeta.page : undefined,
+    limit: typeof rawMeta.limit === "number" ? rawMeta.limit : undefined,
+    totalPages:
+      typeof rawMeta.totalPages === "number" ? rawMeta.totalPages : undefined,
+    hasNextPage:
+      typeof rawMeta.hasNextPage === "boolean"
+        ? rawMeta.hasNextPage
+        : undefined,
+    hasPreviousPage:
+      typeof rawMeta.hasPreviousPage === "boolean"
+        ? rawMeta.hasPreviousPage
+        : undefined,
+  };
+}
 function normalizePlatformSettings(raw: unknown): PlatformSettings {
   const outer =
     raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
@@ -117,6 +384,56 @@ export const adminService = {
           ? rec.message.trim()
           : "Platform fee updated successfully.",
       data: normalizePlatformSettings(res),
+      timestamp: typeof rec.timestamp === "string" ? rec.timestamp : undefined,
+    };
+  },
+
+  async getPlatformFees(
+    params: PlatformFeeQueryParams = {},
+  ): Promise<ApiResponse<PlatformFeeTransaction[]>> {
+    const qp = new URLSearchParams();
+    qp.set("page", String(params.page && params.page >= 1 ? params.page : 1));
+    const safeLimit = params.limit
+      ? Math.min(100, Math.max(1, params.limit))
+      : 10;
+    qp.set("limit", String(safeLimit));
+    if (params.status) qp.set("status", params.status);
+    if (params.sellerId?.trim()) qp.set("sellerId", params.sellerId.trim());
+    if (params.startDate?.trim()) qp.set("startDate", params.startDate.trim());
+    if (params.endDate?.trim()) qp.set("endDate", params.endDate.trim());
+
+    const res = await apiClient.get<ApiResponse<unknown[]> | unknown>(
+      `${ENDPOINTS.PLATFORM_FEES.path}?${qp.toString()}`,
+    );
+    const rec = asRecord(res);
+    return {
+      success: typeof rec.success === "boolean" ? rec.success : true,
+      statusCode: typeof rec.statusCode === "number" ? rec.statusCode : 200,
+      message:
+        typeof rec.message === "string" && rec.message.trim()
+          ? rec.message.trim()
+          : "Platform fee transactions retrieved successfully.",
+      data: extractFeeItems(res).map(normalizePlatformFeeTransaction),
+      meta: extractFeePaginationMeta(res),
+      timestamp: typeof rec.timestamp === "string" ? rec.timestamp : undefined,
+    };
+  },
+
+  async getPlatformFeeById(
+    id: string,
+  ): Promise<ApiResponse<PlatformFeeTransaction>> {
+    const res = await apiClient.get<ApiResponse<unknown> | unknown>(
+      `/platform-fees/${encodeURIComponent(id)}`,
+    );
+    const rec = asRecord(res);
+    return {
+      success: typeof rec.success === "boolean" ? rec.success : true,
+      statusCode: typeof rec.statusCode === "number" ? rec.statusCode : 200,
+      message:
+        typeof rec.message === "string" && rec.message.trim()
+          ? rec.message.trim()
+          : "Platform fee transaction details retrieved successfully.",
+      data: normalizePlatformFeeTransaction(res),
       timestamp: typeof rec.timestamp === "string" ? rec.timestamp : undefined,
     };
   },

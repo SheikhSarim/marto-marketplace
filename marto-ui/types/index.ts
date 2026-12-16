@@ -377,7 +377,58 @@ export interface UpdatePlatformFeeDto {
 //   supportEmail: string;
 //   supportPhone: string;
 // }
+export type PlatformFeeStatus = "PENDING" | "COLLECTED" | "SETTLED" | "WAIVED";
 
+export interface PlatformFeeSellerRelation {
+  id: string;
+  userId?: string;
+  name?: string;
+  businessName?: string;
+  business_name?: string;
+  businessEmail?: string;
+  business_email?: string;
+  businessPhone?: string;
+  business_phone?: string;
+  city?: string;
+  status?: string;
+  user?: {
+    id?: string;
+    name?: string;
+    email?: string;
+    phone?: string | null;
+  };
+}
+
+export interface PlatformFeeTransaction {
+  id: string;
+  reference?: string;
+  transactionId?: string;
+  orderId?: string;
+  orderNumber?: string;
+  sellerId?: string;
+  seller?: PlatformFeeSellerRelation | null;
+  shopId?: string;
+  shopName?: string;
+  amount: number;
+  currency: string;
+  status: PlatformFeeStatus;
+  notes?: string;
+  description?: string;
+  collectedAt?: string | null;
+  settledAt?: string | null;
+  waivedAt?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PlatformFeeQueryParams {
+  page?: number;
+  limit?: number;
+  status?: PlatformFeeStatus;
+  sellerId?: string;
+  startDate?: string;
+  endDate?: string;
+}
 export interface AuditLog {
   id: string;
   actorEmail: string;

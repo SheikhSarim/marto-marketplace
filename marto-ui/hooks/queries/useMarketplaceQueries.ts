@@ -41,6 +41,7 @@ import {
   AdminModerationProductStatus,
   AdminProductQueryParams,
   UpdatePlatformFeeDto,
+  PlatformFeeQueryParams,
 } from "@/types";
 
 export const queryKeys = {
@@ -94,6 +95,9 @@ export const queryKeys = {
   customerAddresses: ["customerAddresses"] as const,
   customerAddressDetail: (id: string) => ["customerAddress", id] as const,
   platformSettings: ["platformSettings"] as const,
+  platformFees: (params?: PlatformFeeQueryParams) =>
+    ["platformFees", params ?? null] as const,
+  platformFeeDetail: (id: string) => ["platformFeeDetail", id] as const,
 };
 
 // User Profile & Email Change Queries & Mutations (Customer & Seller)
@@ -951,5 +955,26 @@ export function useUpdatePlatformFee() {
       }
       qc.invalidateQueries({ queryKey: queryKeys.platformSettings });
     },
+  });
+}
+
+// Platform Fee Ledger (Read-Only)
+export function usePlatformFees(
+  params?: PlatformFeeQueryParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.platformFees(params),
+    queryFn: () => adminService.getPlatformFees(params),
+    enabled,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function usePlatformFeeDetail(id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.platformFeeDetail(id || ""),
+    queryFn: () => adminService.getPlatformFeeById(id!),
+    enabled: Boolean(id) && enabled,
   });
 }

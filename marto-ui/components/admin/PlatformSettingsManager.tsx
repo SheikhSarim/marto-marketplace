@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Clock,
   ShieldCheck,
+  Receipt,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -21,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { formatDateTime, formatPKR } from "@/lib/format";
+import Link from "next/link";
 
 function validatePlatformFeeInput(rawValue: string): {
   valid: boolean;
@@ -202,19 +204,27 @@ export function PlatformSettingsManager() {
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={isFetching || updatePlatformFee.isPending}
-          onClick={() => refetch()}
-          className="self-start sm:self-auto"
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`}
-          />
-          <span>Refresh</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link
+            href="/admin/platform-fees"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border-slate bg-surface-card text-xs font-medium text-on-surface hover:bg-surface-page transition-colors"
+          >
+            <Receipt className="w-3.5 h-3.5 text-primary" />
+            <span>Platform Fee Ledger</span>
+          </Link>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isFetching || updatePlatformFee.isPending}
+            onClick={() => refetch()}
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`}
+            />
+            <span>Refresh</span>
+          </Button>
+        </div>
       </div>
 
       {/* Loading State */}

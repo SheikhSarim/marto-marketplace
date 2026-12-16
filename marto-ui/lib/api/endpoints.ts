@@ -610,6 +610,18 @@ export const ENDPOINTS = {
     available: true,
     description: "Update fixed marketplace platform fee in PKR",
   },
+  PLATFORM_FEES: {
+    method: "GET",
+    path: "/platform-fees",
+    available: true,
+    description: "Get all platform fee transactions",
+  },
+  PLATFORM_FEE_DETAIL: {
+    method: "GET",
+    path: "/platform-fees/:id",
+    available: true,
+    description: "Get platform fee transaction details",
+  },
   // =========================================================================
   // NOT YET IN OPENAPI SPECIFICATION (available: false -> <FeatureUnavailable />)
   // =========================================================================
