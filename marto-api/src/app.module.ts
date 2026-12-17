@@ -25,6 +25,7 @@ import { CustomersModule } from './modules/customers/customers.module';
 import { MailModule } from './modules/mail/mail.module';
 import { ShopCategoriesModule } from './modules/shop-categories/shop-categories.module';
 import { ProductTagsModule } from './modules/product-tags/product-tags.module';
+import { ShippingCompaniesModule } from './modules/shipping-companies/shipping-companies.module';
 
 @Module({
   imports: [
@@ -68,6 +69,7 @@ import { ProductTagsModule } from './modules/product-tags/product-tags.module';
     AdminModule,
     CustomersModule,
     MailModule,
+    ShippingCompaniesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
