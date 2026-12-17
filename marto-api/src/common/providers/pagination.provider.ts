@@ -10,6 +10,7 @@ interface PaginationOptions {
   defaultSortField: string;
   defaultSortOrder?: 'ASC' | 'DESC';
   secondarySortField?: string;
+  secondarySortOrder?: 'ASC' | 'DESC';
 }
 
 @Injectable()
@@ -44,13 +45,14 @@ export class PaginationProvider {
         ? query.sortBy
         : options.defaultSortField;
 
-    const sortOrder =
-      query.sortOrder ?? options.defaultSortOrder ?? 'DESC';
+    const sortOrder = query.sortOrder ?? options.defaultSortOrder ?? 'DESC';
 
     queryBuilder.orderBy(sortField, sortOrder);
-
     if (options.secondarySortField) {
-      queryBuilder.addOrderBy(options.secondarySortField, 'ASC');
+      queryBuilder.addOrderBy(
+        options.secondarySortField,
+        options.secondarySortOrder ?? 'ASC',
+      );
     }
 
     queryBuilder.skip(skip).take(limit);
