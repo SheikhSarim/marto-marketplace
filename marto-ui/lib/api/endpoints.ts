@@ -622,6 +622,63 @@ export const ENDPOINTS = {
     available: true,
     description: "Get platform fee transaction details",
   },
+
+  // Admin Shipping Companies
+  ADMIN_SHIPPING_COMPANIES: {
+    method: "GET",
+    path: "/admin/shipping-companies",
+    available: true,
+    description:
+      "Get paginated shipping companies with search, filtering, and sorting",
+  },
+  ADMIN_SHIPPING_COMPANY_CREATE: {
+    method: "POST",
+    path: "/admin/shipping-companies",
+    available: true,
+    description: "Create a shipping company",
+  },
+  ADMIN_SHIPPING_COMPANY_DETAIL: {
+    method: "GET",
+    path: "/admin/shipping-companies/:id",
+    available: true,
+    description: "Get shipping company details",
+  },
+  ADMIN_SHIPPING_COMPANY_UPDATE: {
+    method: "PATCH",
+    path: "/admin/shipping-companies/:id",
+    available: true,
+    description: "Update shipping company details",
+  },
+  ADMIN_SHIPPING_COMPANY_DELETE: {
+    method: "DELETE",
+    path: "/admin/shipping-companies/:id",
+    available: true,
+    description: "Soft delete shipping company",
+  },
+  ADMIN_SHIPPING_COMPANY_SET_DEFAULT: {
+    method: "PATCH",
+    path: "/admin/shipping-companies/:id/default",
+    available: true,
+    description: "Set shipping company as default",
+  },
+  ADMIN_SHIPPING_COMPANY_STATUS: {
+    method: "PATCH",
+    path: "/admin/shipping-companies/:id/status",
+    available: true,
+    description: "Enable or disable shipping company",
+  },
+  ADMIN_SHIPPING_COMPANY_LOGO_UPLOAD: {
+    method: "PATCH",
+    path: "/admin/shipping-companies/:id/logo",
+    available: true,
+    description: "Upload or replace shipping company logo",
+  },
+  ADMIN_SHIPPING_COMPANY_LOGO_DELETE: {
+    method: "DELETE",
+    path: "/admin/shipping-companies/:id/logo",
+    available: true,
+    description: "Remove shipping company logo",
+  },
   // =========================================================================
   // NOT YET IN OPENAPI SPECIFICATION (available: false -> <FeatureUnavailable />)
   // =========================================================================

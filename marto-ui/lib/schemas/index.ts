@@ -317,3 +317,33 @@ export const updatePlatformFeeSchema = z.object({
     .int("Platform fee must be a whole number (decimals are not allowed).")
     .min(1, "Platform fee must be at least 1 PKR."),
 });
+
+export const shippingCompanyFormSchema = z.object({
+  companyName: z
+    .string()
+    .trim()
+    .min(2, "Company name must be at least 2 characters.")
+    .max(150, "Company name must be 150 characters or fewer."),
+  contactName: z
+    .string()
+    .trim()
+    .max(120, "Contact name must be 120 characters or fewer.")
+    .optional()
+    .or(z.literal("")),
+  contactEmail: z
+    .string()
+    .trim()
+    .max(255, "Contact email must be 255 characters or fewer.")
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+      "Enter a valid contact email address.",
+    ),
+  sameCityCharge: z
+    .number({ message: "Enter a valid same-city charge in PKR." })
+    .min(0, "Same-city charge cannot be negative."),
+  nationwideCharge: z
+    .number({ message: "Enter a valid nationwide charge in PKR." })
+    .min(0, "Nationwide charge cannot be negative."),
+});

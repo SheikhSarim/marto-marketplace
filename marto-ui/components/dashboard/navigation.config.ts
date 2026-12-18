@@ -1,4 +1,10 @@
-import { LucideIcon, Receipt, Tags } from "lucide-react";
+import {
+  BadgeDollarSign,
+  LucideIcon,
+  Receipt,
+  Tags,
+  Truck,
+} from "lucide-react";
 import { UserRole } from "@/types";
 import {
   LayoutDashboard,
@@ -85,9 +91,16 @@ export const SUPER_ADMIN_NAV_ITEMS: DashboardNavItem[] = [
   },
   {
     id: "platform-fees",
-    label: "Platform Fees",
-    icon: Receipt,
+    label: "Platform Fees Ledger",
+    icon: BadgeDollarSign,
     href: "/admin/platform-fees",
+    roles: ["SUPER_ADMIN"],
+  },
+  {
+    id: "shipping-companies",
+    label: "Shipping Management",
+    icon: Truck,
+    href: "/admin/shipping-companies",
     roles: ["SUPER_ADMIN"],
   },
   {

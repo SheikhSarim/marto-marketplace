@@ -11,6 +11,7 @@ import {
   Package,
   Banknote,
   Receipt,
+  Truck,
 } from "lucide-react";
 import {
   useAdminSellers,
@@ -19,6 +20,7 @@ import {
   useAdminProducts,
   usePlatformSettings,
   usePlatformFees,
+  useAdminShippingCompanies,
 } from "@/hooks/queries/useMarketplaceQueries";
 import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 import { formatPKR } from "@/lib/format";
@@ -34,6 +36,10 @@ export function SuperAdminDashboard() {
   const { data: productsAll } = useAdminProducts();
   const { data: platformSettingsRes } = usePlatformSettings();
   const { data: platformFeesRes } = usePlatformFees({ page: 1, limit: 1 });
+  const { data: shippingCompaniesRes } = useAdminShippingCompanies({
+    page: 1,
+    limit: 1,
+  });
 
   const totalSellers = sellersAll?.meta?.total ?? sellersAll?.data?.length ?? 0;
   const pendingSellers =
@@ -45,6 +51,10 @@ export function SuperAdminDashboard() {
   const platformFee = platformSettingsRes?.data?.platformFee;
   const totalFeeEntries =
     platformFeesRes?.meta?.total ?? platformFeesRes?.data?.length ?? 0;
+  const totalShippingCompanies =
+    shippingCompaniesRes?.meta?.total ??
+    shippingCompaniesRes?.data?.length ??
+    0;
 
   return (
     <div className="space-y-6">
@@ -155,6 +165,18 @@ export function SuperAdminDashboard() {
           </div>
           <p className="font-display font-bold text-2xl text-on-surface tabular-nums">
             {totalFeeEntries}
+          </p>
+        </Link>
+        <Link
+          href="/admin/shipping-companies"
+          className="rounded-2xl border border-border-slate bg-surface-card p-5 shadow-[var(--shadow-level-1)] hover:border-primary/40 transition-colors space-y-2"
+        >
+          <div className="flex items-center justify-between text-xs font-semibold text-text-muted">
+            <span>Shipping Companies</span>
+            <Truck className="w-4 h-4 text-primary" />
+          </div>
+          <p className="font-display font-bold text-2xl text-on-surface tabular-nums">
+            {totalShippingCompanies}
           </p>
         </Link>
       </div>

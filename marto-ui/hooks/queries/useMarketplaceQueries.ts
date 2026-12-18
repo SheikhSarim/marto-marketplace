@@ -42,7 +42,11 @@ import {
   AdminProductQueryParams,
   UpdatePlatformFeeDto,
   PlatformFeeQueryParams,
+  ShippingCompanyQueryParams,
+  CreateShippingCompanyDto,
+  UpdateShippingCompanyDto,
 } from "@/types";
+import { shippingCompanyService } from "@/services/shippingCompany.service";
 
 export const queryKeys = {
   publicProducts: (filters?: ProductFilterParams) =>
@@ -98,6 +102,10 @@ export const queryKeys = {
   platformFees: (params?: PlatformFeeQueryParams) =>
     ["platformFees", params ?? null] as const,
   platformFeeDetail: (id: string) => ["platformFeeDetail", id] as const,
+  adminShippingCompanies: (params?: ShippingCompanyQueryParams) =>
+    ["adminShippingCompanies", params ?? null] as const,
+  adminShippingCompanyDetail: (id: string) =>
+    ["adminShippingCompanyDetail", id] as const,
 };
 
 // User Profile & Email Change Queries & Mutations (Customer & Seller)
@@ -977,4 +985,86 @@ export function usePlatformFeeDetail(id: string | undefined, enabled = true) {
     queryFn: () => adminService.getPlatformFeeById(id!),
     enabled: Boolean(id) && enabled,
   });
+}
+
+// Admin Shipping Companies
+export function useAdminShippingCompanies(
+  params?: ShippingCompanyQueryParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminShippingCompanies(params),
+    queryFn: () => shippingCompanyService.getAdminShippingCompanies(params),
+    enabled,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useAdminShippingCompanyDetail(
+  id: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminShippingCompanyDetail(id || ""),
+    queryFn: () => shippingCompanyService.getAdminShippingCompanyById(id!),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+export function useAdminShippingCompanyMutations() {
+  const qc = useQueryClient();
+
+  const invalidateShippingCompanies = (id?: string) => {
+    qc.invalidateQueries({ queryKey: ["adminShippingCompanies"] });
+    if (id) {
+      qc.invalidateQueries({
+        queryKey: queryKeys.adminShippingCompanyDetail(id),
+      });
+    } else {
+      qc.invalidateQueries({ queryKey: ["adminShippingCompanyDetail"] });
+    }
+  };
+
+  return {
+    createCompany: useMutation({
+      mutationFn: (dto: CreateShippingCompanyDto) =>
+        shippingCompanyService.createAdminShippingCompany(dto),
+      onSuccess: () => invalidateShippingCompanies(),
+    }),
+    updateCompany: useMutation({
+      mutationFn: ({
+        id,
+        dto,
+      }: {
+        id: string;
+        dto: UpdateShippingCompanyDto;
+      }) => shippingCompanyService.updateAdminShippingCompany(id, dto),
+      onSuccess: (_res, vars) => invalidateShippingCompanies(vars.id),
+    }),
+    deleteCompany: useMutation({
+      mutationFn: (id: string) =>
+        shippingCompanyService.deleteAdminShippingCompany(id),
+      onSuccess: (_res, id) => invalidateShippingCompanies(id),
+    }),
+    setDefaultCompany: useMutation({
+      mutationFn: (id: string) =>
+        shippingCompanyService.setDefaultAdminShippingCompany(id),
+      onSuccess: () => invalidateShippingCompanies(),
+    }),
+    updateCompanyStatus: useMutation({
+      mutationFn: ({ id, isEnabled }: { id: string; isEnabled: boolean }) =>
+        shippingCompanyService.updateAdminShippingCompanyStatus(id, isEnabled),
+      onSuccess: (_res, vars) => invalidateShippingCompanies(vars.id),
+    }),
+    uploadCompanyLogo: useMutation({
+      mutationFn: ({ id, file }: { id: string; file: File }) =>
+        shippingCompanyService.uploadAdminShippingCompanyLogo(id, file),
+      onSuccess: (_res, vars) => invalidateShippingCompanies(vars.id),
+    }),
+    removeCompanyLogo: useMutation({
+      mutationFn: (id: string) =>
+        shippingCompanyService.removeAdminShippingCompanyLogo(id),
+      onSuccess: (_res, id) => invalidateShippingCompanies(id),
+    }),
+  };
 }

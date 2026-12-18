@@ -144,8 +144,11 @@ export interface Shop {
   slug: string;
   description: string;
   logo?: string;
-  coverImage?: string;
+  logo_url?: string | null;
+  logoUrl?: string | null;
   cover_image?: string;
+  cover_image_url?: string | null;
+  coverImageUrl?: string | null;
   category: string;
   category_name?: string;
   shop_category_id?: string;
@@ -205,6 +208,12 @@ export interface Seller {
     name: string;
     slug?: string;
     city?: string;
+    logo?: string | null;
+    logo_url?: string | null;
+    logoUrl?: string | null;
+    cover_image?: string | null;
+    cover_image_url?: string | null;
+    coverImageUrl?: string | null;
     status: string;
     created_at?: string;
   }>;
@@ -429,6 +438,51 @@ export interface PlatformFeeQueryParams {
   startDate?: string;
   endDate?: string;
 }
+
+export interface ShippingCompany {
+  id: string;
+  companyName: string;
+  contactName?: string | null;
+  contactEmail?: string | null;
+  logoUrl?: string | null;
+  sameCityCharge?: string | number | null;
+  nationwideCharge?: string | number | null;
+  isEnabled: boolean;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ShippingCompanySortBy =
+  | "company.companyName"
+  | "company.createdAt"
+  | "company.sameCityCharge"
+  | "company.nationwideCharge";
+
+export interface ShippingCompanyQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  isEnabled?: boolean;
+  isDefault?: boolean;
+  sortBy?: ShippingCompanySortBy;
+  sortOrder?: "ASC" | "DESC";
+}
+
+export interface CreateShippingCompanyDto {
+  companyName: string;
+  contactName?: string | null;
+  contactEmail?: string | null;
+  sameCityCharge?: number;
+  nationwideCharge?: number;
+}
+
+export type UpdateShippingCompanyDto = Partial<CreateShippingCompanyDto>;
+
+export interface UpdateShippingCompanyStatusDto {
+  isEnabled: boolean;
+}
+
 export interface AuditLog {
   id: string;
   actorEmail: string;
@@ -666,7 +720,11 @@ export interface AdminShopRecord {
   slug?: string;
   description?: string;
   logo?: string;
+  logo_url?: string | null;
+  logoUrl?: string | null;
   cover_image?: string;
+  cover_image_url?: string | null;
+  coverImageUrl?: string | null;
   category_name?: string | null;
   category?: string | { id?: string; name?: string; slug?: string } | null;
   custom_category_name?: string | null;
