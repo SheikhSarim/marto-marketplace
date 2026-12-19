@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image, { StaticImageData } from 'next/image';
 import { Package } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, resolveAssetUrl } from '@/lib/utils';
 
 export interface SafeImageProps {
   src?: string | StaticImageData | null;
@@ -32,10 +32,14 @@ export function SafeImage({
 }: SafeImageProps) {
   const [hasError, setHasError] = useState(false);
 
-  const isEmpty =
-    !src ||
-    (typeof src === 'string' && src.trim() === '') ||
-    hasError;
+  const resolvedString = typeof src === 'string' ? resolveAssetUrl(src) : null;
+  const effectiveSrc = typeof src === 'string' ? resolvedString : src;
+
+  useEffect(() => {
+    setHasError(false);
+  }, [resolvedString, src]);
+
+  const isEmpty = !effectiveSrc || hasError;
 
   if (isEmpty) {
     return (
@@ -54,15 +58,16 @@ export function SafeImage({
     );
   }
 
-  // Handle data URLs / blob URLs cleanly (Next Image warns/skips optimization for blob/data)
+  // Handle data URLs / blob URLs cleanly (Next Image skips optimization for blob/data)
   const isBlobOrData =
-    typeof src === 'string' &&
-    (src.startsWith('data:') || src.startsWith('blob:'));
+    typeof effectiveSrc === 'string' &&
+    (effectiveSrc.startsWith('data:') || effectiveSrc.startsWith('blob:'));
 
   if (isBlobOrData) {
     return (
       <Image
-        src={src}
+        key={effectiveSrc}
+        src={effectiveSrc}
         alt={alt}
         fill={fill}
         width={!fill ? width || 400 : undefined}
@@ -77,7 +82,8 @@ export function SafeImage({
 
   return (
     <Image
-      src={src}
+      key={typeof effectiveSrc === 'string' ? effectiveSrc : undefined}
+      src={effectiveSrc}
       alt={alt}
       fill={fill}
       width={!fill ? width || 400 : undefined}

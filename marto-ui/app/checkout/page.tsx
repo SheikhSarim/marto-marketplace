@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Store, ShieldCheck, ArrowLeft, MapPin } from 'lucide-react';
+import { ShieldCheck, ArrowLeft, MapPin } from 'lucide-react';
 import { RoleGuard } from '@/components/auth/RoleGuard';
 import { StorefrontShell } from '@/components/storefront/StorefrontShell';
 import { CustomerAddressBook } from '@/components/account/CustomerAddressBook';
 import { FeatureUnavailable } from '@/components/ui/FeatureUnavailable';
+import { ShopAvatar } from '@/components/ui/ShopMedia';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useCart } from '@/providers/CartContext';
@@ -78,9 +79,14 @@ export default function ProtectedCheckoutPage() {
 
                 {activeShop && (
                   <div className="rounded-xl border border-border-slate bg-surface-page p-3 flex items-center gap-3">
-                    <Store className="w-4 h-4 text-primary shrink-0" />
-                    <div className="text-xs">
-                      <p className="font-semibold text-on-surface">{activeShop.name}</p>
+                    <ShopAvatar
+                      src={activeShop.logo}
+                      name={activeShop.name}
+                      size="sm"
+                      className="rounded-full"
+                    />
+                    <div className="text-xs min-w-0">
+                      <p className="font-semibold text-on-surface truncate">{activeShop.name}</p>
                       {activeShop.city && (
                         <p className="text-text-muted">Dispatches from {activeShop.city}</p>
                       )}

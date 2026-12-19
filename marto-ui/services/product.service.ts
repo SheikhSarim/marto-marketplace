@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/api-client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
 import { ApiNotAvailableError } from "@/lib/api/errors";
+import { extractShopImages } from "@/lib/utils";
 import {
   Product,
   ProductImage,
@@ -280,7 +281,8 @@ export function normalizeBackendProduct(raw: unknown): Product {
     typeof p.disabled_by === "string" && p.disabled_by.trim()
       ? p.disabled_by.trim()
       : null;
-
+  const { logoUrl: shopLogo, coverImageUrl: shopCoverImage } =
+    extractShopImages(shopObj);
   return {
     id: String(p.id || ""),
     sellerId: String(
@@ -294,6 +296,8 @@ export function normalizeBackendProduct(raw: unknown): Product {
     shopCity: typeof shopObj.city === "string" ? shopObj.city : undefined,
     shopStatus: typeof shopObj.status === "string" ? shopObj.status : undefined,
     shopSlug: typeof shopObj.slug === "string" ? shopObj.slug : undefined,
+    shopLogo,
+    shopCoverImage,
     categoryId: primaryCatId,
     primary_category_id: primaryCatId,
     primaryCategoryName:

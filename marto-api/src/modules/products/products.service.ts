@@ -463,6 +463,7 @@ export class ProductsService {
         ? {
             id: product.shop.id,
             name: product.shop.name,
+            logo: product.shop.logo_url
           }
         : null,
 

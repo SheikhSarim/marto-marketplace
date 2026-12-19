@@ -7,6 +7,7 @@ import { CLIENT_STORAGE_KEYS, safeGetStorage, safeSetStorage } from '@/lib/stora
 export interface CartShopInfo {
   id: string;
   name: string;
+  logo?: string | null;
   city?: string;
   deliveryInfo?: string;
   deliveryFee?: number | null;

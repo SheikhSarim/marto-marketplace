@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import React, { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import React, { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import {
   CheckCircle2,
   XCircle,
@@ -21,36 +21,37 @@ import {
   ShieldCheck,
   AlertCircle,
   Calendar,
-} from "lucide-react";
-import { toast } from "sonner";
+} from 'lucide-react';
+import { toast } from 'sonner';
 import {
   useAdminSellers,
   useAdminSellerDetail,
   useAdminSellerActions,
-} from "@/hooks/queries/useMarketplaceQueries";
+} from '@/hooks/queries/useMarketplaceQueries';
 import {
   rejectSellerSchema,
   disableSellerSchema,
   removeSellerSchema,
   enableSellerSchema,
-} from "@/lib/schemas";
-import { Seller, SellerStatus } from "@/types";
-import { DataTable, DataTableColumn } from "@/components/ui/DataTable";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { ErrorState } from "@/components/ui/ErrorState";
-import { formatDate } from "@/lib/format";
+} from '@/lib/schemas';
+import { Seller, SellerStatus } from '@/types';
+import { DataTable, DataTableColumn } from '@/components/ui/DataTable';
+import { ShopAvatar } from '@/components/ui/ShopMedia';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { formatDate } from '@/lib/format';
 
 type SortField =
-  | "seller.created_at"
-  | "seller.business_name"
-  | "seller.business_email"
-  | "seller.status";
+  | 'seller.created_at'
+  | 'seller.business_name'
+  | 'seller.business_email'
+  | 'seller.status';
 
-type GovernanceMode = "REJECT" | "DISABLE" | "ENABLE" | "REMOVE";
+type GovernanceMode = 'REJECT' | 'DISABLE' | 'ENABLE' | 'REMOVE';
 
 interface GovernanceModalState {
   mode: GovernanceMode;
@@ -58,16 +59,16 @@ interface GovernanceModalState {
 }
 
 const governanceReasonSchema = z.object({
-  reason: z.string().trim().max(500, "Note must be 500 characters or fewer."),
+  reason: z.string().trim().max(500, 'Note must be 500 characters or fewer.'),
 });
 
 type GovernanceFormValues = z.infer<typeof governanceReasonSchema>;
 
 function extractResponseMessage(res: unknown, fallback: string): string {
-  if (typeof res === "string" && res.trim()) return res.trim();
-  if (res && typeof res === "object") {
+  if (typeof res === 'string' && res.trim()) return res.trim();
+  if (res && typeof res === 'object') {
     const obj = res as Record<string, unknown>;
-    if (typeof obj.message === "string" && obj.message.trim()) {
+    if (typeof obj.message === 'string' && obj.message.trim()) {
       return obj.message.trim();
     }
   }
@@ -76,10 +77,10 @@ function extractResponseMessage(res: unknown, fallback: string): string {
 
 export function AdminSellersManager() {
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<SellerStatus | "">("");
-  const [sortBy, setSortBy] = useState<SortField>("seller.created_at");
-  const [sortOrder, setSortOrder] = useState<"ASC" | "DESC">("DESC");
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<SellerStatus | ''>('');
+  const [sortBy, setSortBy] = useState<SortField>('seller.created_at');
+  const [sortOrder, setSortOrder] = useState<'ASC' | 'DESC'>('DESC');
 
   const {
     data: sellersRes,
@@ -100,8 +101,7 @@ export function AdminSellersManager() {
 
   const [detailSeed, setDetailSeed] = useState<Seller | null>(null);
   const [approveTarget, setApproveTarget] = useState<Seller | null>(null);
-  const [governanceModal, setGovernanceModal] =
-    useState<GovernanceModalState | null>(null);
+  const [governanceModal, setGovernanceModal] = useState<GovernanceModalState | null>(null);
 
   const {
     data: detailRes,
@@ -121,43 +121,43 @@ export function AdminSellersManager() {
     formState: { errors },
   } = useForm<GovernanceFormValues>({
     resolver: zodResolver(governanceReasonSchema),
-    defaultValues: { reason: "" },
+    defaultValues: { reason: '' },
   });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== 'Escape') return;
       if (governanceModal) {
         setGovernanceModal(null);
       } else if (detailSeed && !approveTarget) {
         setDetailSeed(null);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [governanceModal, detailSeed, approveTarget]);
 
   const openGovernanceModal = (mode: GovernanceMode, seller: Seller) => {
-    reset({ reason: "" });
+    reset({ reason: '' });
     setGovernanceModal({ mode, seller });
   };
 
   const handleSortColumn = (colKey: string) => {
     const mappedSort: SortField | null =
-      colKey === "seller.business_name" ||
-      colKey === "seller.business_email" ||
-      colKey === "seller.status" ||
-      colKey === "seller.created_at"
+      colKey === 'seller.business_name' ||
+      colKey === 'seller.business_email' ||
+      colKey === 'seller.status' ||
+      colKey === 'seller.created_at'
         ? colKey
         : null;
 
     if (!mappedSort) return;
 
     if (sortBy === mappedSort) {
-      setSortOrder((prev) => (prev === "DESC" ? "ASC" : "DESC"));
+      setSortOrder((prev) => (prev === 'DESC' ? 'ASC' : 'DESC'));
     } else {
       setSortBy(mappedSort);
-      setSortOrder(mappedSort === "seller.created_at" ? "DESC" : "ASC");
+      setSortOrder(mappedSort === 'seller.created_at' ? 'DESC' : 'ASC');
     }
     setPage(1);
   };
@@ -167,14 +167,11 @@ export function AdminSellersManager() {
     try {
       const res = await actions.approveSeller.mutateAsync(approveTarget.id);
       toast.success(
-        extractResponseMessage(
-          res,
-          "Seller application approved and shop activated.",
-        ),
+        extractResponseMessage(res, 'Seller application approved and shop activated.')
       );
       setApproveTarget(null);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Approval failed.");
+      toast.error(err instanceof Error ? err.message : 'Approval failed.');
     }
   };
 
@@ -182,70 +179,64 @@ export function AdminSellersManager() {
     if (!governanceModal) return;
     const { mode, seller } = governanceModal;
 
-    if (mode === "REJECT") {
+    if (mode === 'REJECT') {
       const parsed = rejectSellerSchema.safeParse(values);
       if (!parsed.success) {
-        setError("reason", { message: parsed.error.issues[0]?.message });
+        setError('reason', { message: parsed.error.issues[0]?.message });
         return;
       }
-    } else if (mode === "DISABLE") {
+    } else if (mode === 'DISABLE') {
       const parsed = disableSellerSchema.safeParse(values);
       if (!parsed.success) {
-        setError("reason", { message: parsed.error.issues[0]?.message });
+        setError('reason', { message: parsed.error.issues[0]?.message });
         return;
       }
-    } else if (mode === "REMOVE") {
+    } else if (mode === 'REMOVE') {
       const parsed = removeSellerSchema.safeParse(values);
       if (!parsed.success) {
-        setError("reason", { message: parsed.error.issues[0]?.message });
+        setError('reason', { message: parsed.error.issues[0]?.message });
         return;
       }
     } else {
       const parsed = enableSellerSchema.safeParse(values);
       if (!parsed.success) {
-        setError("reason", { message: parsed.error.issues[0]?.message });
+        setError('reason', { message: parsed.error.issues[0]?.message });
         return;
       }
     }
 
     try {
       let res: unknown;
-      if (mode === "REJECT") {
+      if (mode === 'REJECT') {
         res = await actions.rejectSeller.mutateAsync({
           sellerId: seller.id,
           reason: values.reason,
         });
-        toast.success(
-          extractResponseMessage(res, "Seller application rejected."),
-        );
-      } else if (mode === "DISABLE") {
+        toast.success(extractResponseMessage(res, 'Seller application rejected.'));
+      } else if (mode === 'DISABLE') {
         res = await actions.disableSeller.mutateAsync({
           sellerId: seller.id,
           reason: values.reason,
         });
-        toast.success(extractResponseMessage(res, "Seller account disabled."));
-      } else if (mode === "ENABLE") {
+        toast.success(extractResponseMessage(res, 'Seller account disabled.'));
+      } else if (mode === 'ENABLE') {
         res = await actions.enableSeller.mutateAsync({
           sellerId: seller.id,
           reason: values.reason,
         });
-        toast.success(
-          extractResponseMessage(res, "Seller account re-enabled."),
-        );
+        toast.success(extractResponseMessage(res, 'Seller account re-enabled.'));
       } else {
         res = await actions.removeSeller.mutateAsync({
           sellerId: seller.id,
           reason: values.reason,
         });
-        toast.success(
-          extractResponseMessage(res, "Seller account marked as removed."),
-        );
+        toast.success(extractResponseMessage(res, 'Seller account marked as removed.'));
       }
 
       setGovernanceModal(null);
-      reset({ reason: "" });
+      reset({ reason: '' });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Seller action failed.");
+      toast.error(err instanceof Error ? err.message : 'Seller action failed.');
     }
   };
 
@@ -259,11 +250,11 @@ export function AdminSellersManager() {
   const meta = sellersRes?.meta;
 
   const renderStatusActions = (seller: Seller, compact = false) => {
-    const status = String(seller.status || "").toUpperCase();
+    const status = String(seller.status || '').toUpperCase();
 
     return (
       <>
-        {status === "PENDING" && (
+        {status === 'PENDING' && (
           <>
             <Button
               type="button"
@@ -279,7 +270,7 @@ export function AdminSellersManager() {
               type="button"
               variant="destructive-outline"
               size="sm"
-              onClick={() => openGovernanceModal("REJECT", seller)}
+              onClick={() => openGovernanceModal('REJECT', seller)}
             >
               <XCircle className="w-3.5 h-3.5" />
               <span>Reject</span>
@@ -287,13 +278,13 @@ export function AdminSellersManager() {
           </>
         )}
 
-        {status === "APPROVED" && (
+        {status === 'APPROVED' && (
           <>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => openGovernanceModal("DISABLE", seller)}
+              onClick={() => openGovernanceModal('DISABLE', seller)}
               className="text-amber-700 border-amber-200 hover:bg-amber-50"
             >
               <Ban className="w-3.5 h-3.5" />
@@ -303,7 +294,7 @@ export function AdminSellersManager() {
               type="button"
               variant="destructive-outline"
               size="sm"
-              onClick={() => openGovernanceModal("REMOVE", seller)}
+              onClick={() => openGovernanceModal('REMOVE', seller)}
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Remove</span>
@@ -311,13 +302,13 @@ export function AdminSellersManager() {
           </>
         )}
 
-        {status === "DISABLED" && (
+        {status === 'DISABLED' && (
           <>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => openGovernanceModal("ENABLE", seller)}
+              onClick={() => openGovernanceModal('ENABLE', seller)}
               className="text-status-success border-emerald-200 hover:bg-emerald-50"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -327,7 +318,7 @@ export function AdminSellersManager() {
               type="button"
               variant="destructive-outline"
               size="sm"
-              onClick={() => openGovernanceModal("REMOVE", seller)}
+              onClick={() => openGovernanceModal('REMOVE', seller)}
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Remove</span>
@@ -335,7 +326,7 @@ export function AdminSellersManager() {
           </>
         )}
 
-        {!compact && (status === "REJECTED" || status === "REMOVED") && (
+        {!compact && (status === 'REJECTED' || status === 'REMOVED') && (
           <span className="text-xs text-text-subtle">No actions available</span>
         )}
       </>
@@ -344,8 +335,8 @@ export function AdminSellersManager() {
 
   const columns: DataTableColumn<Seller>[] = [
     {
-      key: "seller.business_name",
-      header: "Business & Applicant",
+      key: 'seller.business_name',
+      header: 'Business & Applicant',
       sortable: true,
       render: (row) => {
         const primaryShop = row.shops?.[0];
@@ -353,16 +344,10 @@ export function AdminSellersManager() {
         return (
           <div className="space-y-1 min-w-[200px]">
             <p className="font-semibold text-on-surface">
-              {row.business_name ||
-                row.businessName ||
-                row.user?.name ||
-                "Unnamed Seller"}
+              {row.business_name || row.businessName || row.user?.name || 'Unnamed Seller'}
             </p>
             <p className="text-xs text-text-muted">
-              {row.business_email ||
-                row.email ||
-                row.user?.email ||
-                "No email provided"}
+              {row.business_email || row.email || row.user?.email || 'No email provided'}
             </p>
             {(row.user?.name || primaryShop) && (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-text-subtle">
@@ -376,9 +361,7 @@ export function AdminSellersManager() {
                   <span className="inline-flex items-center gap-1">
                     <span>&bull;</span>
                     <Store className="w-3 h-3" />
-                    <span className="truncate max-w-[140px]">
-                      {primaryShop.name}
-                    </span>
+                    <span className="truncate max-w-[140px]">{primaryShop.name}</span>
                     <span className="font-semibold text-on-surface-variant">
                       ({primaryShop.status})
                     </span>
@@ -392,8 +375,8 @@ export function AdminSellersManager() {
       },
     },
     {
-      key: "city",
-      header: "Location",
+      key: 'city',
+      header: 'Location',
       render: (row) =>
         row.city?.trim() ? (
           <span className="inline-flex items-center gap-1.5 text-sm text-on-surface-variant">
@@ -405,8 +388,8 @@ export function AdminSellersManager() {
         ),
     },
     {
-      key: "seller.status",
-      header: "Status",
+      key: 'seller.status',
+      header: 'Status',
       sortable: true,
       render: (row) => (
         <div className="space-y-1">
@@ -423,8 +406,8 @@ export function AdminSellersManager() {
       ),
     },
     {
-      key: "seller.created_at",
-      header: "Applied",
+      key: 'seller.created_at',
+      header: 'Applied',
       sortable: true,
       render: (row) => (
         <span className="text-xs text-text-muted tabular-nums whitespace-nowrap">
@@ -433,9 +416,9 @@ export function AdminSellersManager() {
       ),
     },
     {
-      key: "actions",
-      header: "Governance",
-      align: "right",
+      key: 'actions',
+      header: 'Governance',
+      align: 'right',
       render: (row) => (
         <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
           <Button
@@ -443,7 +426,7 @@ export function AdminSellersManager() {
             variant="ghost"
             size="sm"
             onClick={() => setDetailSeed(row)}
-            aria-label={`View details for ${row.business_name || row.businessName || "seller"}`}
+            aria-label={`View details for ${row.business_name || row.businessName || 'seller'}`}
             title="View Seller Details"
           >
             <Eye className="w-4 h-4" />
@@ -463,50 +446,48 @@ export function AdminSellersManager() {
       label: string;
       placeholder: string;
       confirmLabel: string;
-      variant: "destructive" | "default" | "pill";
+      variant: 'destructive' | 'default' | 'pill';
       required: boolean;
     }
   > = {
     REJECT: {
-      title: "Reject Seller Application",
+      title: 'Reject Seller Application',
       subtitle:
-        "Provide a compliance reason for rejecting this pending application. The applicant will receive this reason via notification.",
-      label: "Rejection Reason *",
-      placeholder:
-        "Specify incomplete business documents or verification failure...",
-      confirmLabel: "Confirm Rejection",
-      variant: "destructive",
+        'Provide a compliance reason for rejecting this pending application. The applicant will receive this reason via notification.',
+      label: 'Rejection Reason *',
+      placeholder: 'Specify incomplete business documents or verification failure...',
+      confirmLabel: 'Confirm Rejection',
+      variant: 'destructive',
       required: true,
     },
     DISABLE: {
-      title: "Disable Seller Account",
+      title: 'Disable Seller Account',
       subtitle:
-        "Disabling this seller will deactivate all associated shops while keeping historical orders and financial records intact.",
-      label: "Reason / Compliance Note *",
-      placeholder: "Explain why this seller account is being disabled...",
-      confirmLabel: "Disable Seller",
-      variant: "destructive",
+        'Disabling this seller will deactivate all associated shops while keeping historical orders and financial records intact.',
+      label: 'Reason / Compliance Note *',
+      placeholder: 'Explain why this seller account is being disabled...',
+      confirmLabel: 'Disable Seller',
+      variant: 'destructive',
       required: true,
     },
     ENABLE: {
-      title: "Re-Enable Seller Account",
+      title: 'Re-Enable Seller Account',
       subtitle:
-        "Re-enabling this seller will restore their approved status and re-activate associated shops.",
-      label: "Activation Note (Optional)",
-      placeholder:
-        "Optional note for audit trail (e.g. compliance issue resolved)...",
-      confirmLabel: "Enable Seller",
-      variant: "pill",
+        'Re-enabling this seller will restore their approved status and re-activate associated shops.',
+      label: 'Activation Note (Optional)',
+      placeholder: 'Optional note for audit trail (e.g. compliance issue resolved)...',
+      confirmLabel: 'Enable Seller',
+      variant: 'pill',
       required: false,
     },
     REMOVE: {
-      title: "Remove Seller Account",
+      title: 'Remove Seller Account',
       subtitle:
-        "Marks this seller account as removed while preserving historical orders and transaction records.",
-      label: "Removal Reason *",
-      placeholder: "Document the governance reason for removing this seller...",
-      confirmLabel: "Confirm Removal",
-      variant: "destructive",
+        'Marks this seller account as removed while preserving historical orders and transaction records.',
+      label: 'Removal Reason *',
+      placeholder: 'Document the governance reason for removing this seller...',
+      confirmLabel: 'Confirm Removal',
+      variant: 'destructive',
       required: true,
     },
   };
@@ -518,8 +499,7 @@ export function AdminSellersManager() {
           Seller Applications &amp; Accounts
         </h1>
         <p className="text-sm text-text-muted mt-0.5">
-          Review pending merchant applications, inspect shop records, and govern
-          approved, disabled, or removed seller accounts.
+          Review pending merchant applications, inspect shop records, and govern approved, disabled, or removed seller accounts.
         </p>
       </div>
 
@@ -539,7 +519,7 @@ export function AdminSellersManager() {
           <select
             value={statusFilter}
             onChange={(e) => {
-              setStatusFilter(e.target.value as SellerStatus | "");
+              setStatusFilter(e.target.value as SellerStatus | '');
               setPage(1);
             }}
             aria-label="Filter sellers by status"
@@ -574,7 +554,7 @@ export function AdminSellersManager() {
             variant="outline"
             size="sm"
             onClick={() => {
-              setSortOrder((prev) => (prev === "DESC" ? "ASC" : "DESC"));
+              setSortOrder((prev) => (prev === 'DESC' ? 'ASC' : 'DESC'));
               setPage(1);
             }}
             className="h-11 px-3 font-mono text-xs"
@@ -613,9 +593,7 @@ export function AdminSellersManager() {
         }}
         title="Approve Seller Application?"
         description={`Approving ${
-          approveTarget?.business_name ||
-          approveTarget?.businessName ||
-          "this seller"
+          approveTarget?.business_name || approveTarget?.businessName || 'this seller'
         } marks the account APPROVED, activates associated shops, and enables Seller Console access.`}
         confirmLabel="Approve Seller"
         isLoading={actions.approveSeller.isPending}
@@ -662,24 +640,19 @@ export function AdminSellersManager() {
               {modalCopy[governanceModal.mode].subtitle}
             </p>
 
-            <form
-              onSubmit={handleSubmit(onSubmitGovernance)}
-              className="space-y-4"
-            >
+            <form onSubmit={handleSubmit(onSubmitGovernance)} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-on-surface">
                   {modalCopy[governanceModal.mode].label}
                 </label>
                 <textarea
-                  {...register("reason")}
+                  {...register('reason')}
                   rows={3}
                   placeholder={modalCopy[governanceModal.mode].placeholder}
                   className="w-full rounded-lg border border-border-slate bg-surface-card px-3 py-2 text-sm text-on-surface focus:outline-none focus:border-primary-container"
                 />
                 {errors.reason && (
-                  <p className="text-xs text-status-danger">
-                    {errors.reason.message}
-                  </p>
+                  <p className="text-xs text-status-danger">{errors.reason.message}</p>
                 )}
               </div>
 
@@ -697,9 +670,7 @@ export function AdminSellersManager() {
                   variant={modalCopy[governanceModal.mode].variant}
                   disabled={isGovernancePending}
                 >
-                  {isGovernancePending && (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  )}
+                  {isGovernancePending && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>{modalCopy[governanceModal.mode].confirmLabel}</span>
                 </Button>
               </div>
@@ -728,23 +699,19 @@ export function AdminSellersManager() {
                     <h2 className="font-display font-bold text-xl text-on-surface">
                       {activeDetail?.business_name ||
                         activeDetail?.businessName ||
-                        "Seller Details"}
+                        'Seller Details'}
                     </h2>
                     {(isDetailLoading || isDetailFetching) && (
                       <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {activeDetail?.status && (
-                      <StatusBadge status={activeDetail.status} />
-                    )}
+                    {activeDetail?.status && <StatusBadge status={activeDetail.status} />}
                     <Badge
-                      variant={activeDetail?.approved ? "success" : "secondary"}
+                      variant={activeDetail?.approved ? 'success' : 'secondary'}
                       size="sm"
                     >
-                      {activeDetail?.approved
-                        ? "Approved: Yes"
-                        : "Approved: No"}
+                      {activeDetail?.approved ? 'Approved: Yes' : 'Approved: No'}
                     </Badge>
                   </div>
                   <p className="text-[11px] font-mono text-text-subtle break-all pt-1">
@@ -768,23 +735,19 @@ export function AdminSellersManager() {
                   message={
                     detailError instanceof Error
                       ? detailError.message
-                      : "Failed to retrieve seller details from backend."
+                      : 'Failed to retrieve seller details from backend.'
                   }
                   onRetry={() => refetchDetail()}
                 />
               )}
 
-              {(activeDetail?.rejection_reason ||
-                activeDetail?.rejectionReason) && (
+              {(activeDetail?.rejection_reason || activeDetail?.rejectionReason) && (
                 <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-status-danger shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <p className="font-semibold">
-                      Compliance / Rejection Reason
-                    </p>
+                    <p className="font-semibold">Compliance / Rejection Reason</p>
                     <p className="leading-relaxed">
-                      {activeDetail.rejection_reason ||
-                        activeDetail.rejectionReason}
+                      {activeDetail.rejection_reason || activeDetail.rejectionReason}
                     </p>
                   </div>
                 </div>
@@ -800,57 +763,39 @@ export function AdminSellersManager() {
                   <div>
                     <span className="text-text-muted block">Business Name</span>
                     <span className="font-semibold text-on-surface mt-0.5 block">
-                      {activeDetail?.business_name ||
-                        activeDetail?.businessName ||
-                        "Not specified"}
+                      {activeDetail?.business_name || activeDetail?.businessName || 'Not specified'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-text-muted block">
-                      Business Email
-                    </span>
+                    <span className="text-text-muted block">Business Email</span>
                     <span className="font-medium text-on-surface mt-0.5 block break-all">
-                      {activeDetail?.business_email ||
-                        activeDetail?.email ||
-                        "Not specified"}
+                      {activeDetail?.business_email || activeDetail?.email || 'Not specified'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-text-muted block">
-                      City / Location
-                    </span>
+                    <span className="text-text-muted block">City / Location</span>
                     <span className="font-medium text-on-surface mt-0.5 block">
-                      {activeDetail?.city?.trim()
-                        ? activeDetail.city
-                        : "Not specified"}
+                      {activeDetail?.city?.trim() ? activeDetail.city : 'Not specified'}
                     </span>
                   </div>
                   <div>
                     <span className="text-text-muted block">Applied On</span>
                     <span className="font-medium text-on-surface mt-0.5 inline-flex items-center gap-1 tabular-nums">
                       <Calendar className="w-3 h-3 text-text-subtle" />
-                      {formatDate(
-                        activeDetail?.created_at ||
-                          activeDetail?.registeredDate,
-                      )}
+                      {formatDate(activeDetail?.created_at || activeDetail?.registeredDate)}
                     </span>
                   </div>
                   {(activeDetail?.business_phone || activeDetail?.phone) && (
                     <div>
-                      <span className="text-text-muted block">
-                        Business Phone
-                      </span>
+                      <span className="text-text-muted block">Business Phone</span>
                       <span className="font-mono font-medium text-on-surface mt-0.5 block">
                         {activeDetail.business_phone || activeDetail.phone}
                       </span>
                     </div>
                   )}
-                  {(activeDetail?.business_address ||
-                    activeDetail?.address) && (
+                  {(activeDetail?.business_address || activeDetail?.address) && (
                     <div className="sm:col-span-2">
-                      <span className="text-text-muted block">
-                        Business Address
-                      </span>
+                      <span className="text-text-muted block">Business Address</span>
                       <span className="font-medium text-on-surface mt-0.5 block">
                         {activeDetail.business_address || activeDetail.address}
                       </span>
@@ -872,18 +817,12 @@ export function AdminSellersManager() {
                         {activeDetail.user.name}
                       </span>
                       <Badge
-                        variant={
-                          activeDetail.user.is_email_verified
-                            ? "success"
-                            : "warning"
-                        }
+                        variant={activeDetail.user.is_email_verified ? 'success' : 'warning'}
                         size="sm"
                       >
                         <ShieldCheck className="w-3 h-3" />
                         <span>
-                          {activeDetail.user.is_email_verified
-                            ? "Email Verified"
-                            : "Unverified"}
+                          {activeDetail.user.is_email_verified ? 'Email Verified' : 'Unverified'}
                         </span>
                       </Badge>
                     </div>
@@ -896,9 +835,7 @@ export function AdminSellersManager() {
                     </p>
                   </div>
                 ) : (
-                  <p className="text-xs text-text-muted">
-                    No applicant user info attached.
-                  </p>
+                  <p className="text-xs text-text-muted">No applicant user info attached.</p>
                 )}
               </div>
 
@@ -906,9 +843,7 @@ export function AdminSellersManager() {
               <div className="rounded-xl border border-border-slate bg-surface-page p-4 space-y-3 text-sm">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
                   <Store className="w-3.5 h-3.5 text-primary" />
-                  <span>
-                    Associated Shops ({activeDetail?.shops?.length || 0})
-                  </span>
+                  <span>Associated Shops ({activeDetail?.shops?.length || 0})</span>
                 </h3>
                 {activeDetail?.shops && activeDetail.shops.length > 0 ? (
                   <div className="space-y-2">
@@ -917,22 +852,27 @@ export function AdminSellersManager() {
                         key={shop.id}
                         className="rounded-lg border border-border-slate bg-surface-card p-3 flex items-center justify-between gap-3"
                       >
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-on-surface truncate">
-                            {shop.name}
-                          </p>
-                          <p className="text-[11px] font-mono text-text-subtle truncate">
-                            {shop.id}
-                          </p>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <ShopAvatar
+                            src={shop.logo_url || shop.logoUrl || shop.logo}
+                            name={shop.name}
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-on-surface truncate">
+                              {shop.name}
+                            </p>
+                            <p className="text-[11px] font-mono text-text-subtle truncate">
+                              {shop.id}
+                            </p>
+                          </div>
                         </div>
                         <StatusBadge status={shop.status} size="sm" />
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-text-muted">
-                    No shops associated with this seller.
-                  </p>
+                  <p className="text-xs text-text-muted">No shops associated with this seller.</p>
                 )}
               </div>
             </div>

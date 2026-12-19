@@ -262,8 +262,16 @@ export default function ProductDetailPage() {
                 {/* Merchant Card */}
                 <div className="rounded-2xl border border-border-slate bg-surface-card p-5 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-11 h-11 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
-                      <Store className="w-5 h-5" />
+                    <div className="relative w-11 h-11 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 overflow-hidden">
+                      {product.shopLogo ? (
+                        <img
+                          src={product.shopLogo}
+                          alt={`${product.shopName || "Shop"} logo`}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Store className="w-5 h-5" />
+                      )}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">

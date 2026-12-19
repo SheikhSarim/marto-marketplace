@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Package,
   Eye,
@@ -20,8 +20,8 @@ import {
   ChevronDown,
   ChevronUp,
   RotateCcw,
-} from "lucide-react";
-import { toast } from "sonner";
+} from 'lucide-react';
+import { toast } from 'sonner';
 import {
   useAdminProducts,
   useAdminProductDetail,
@@ -29,7 +29,7 @@ import {
   useAdminPlatformCategories,
   useAdminSellerCollections,
   useAdminProductTags,
-} from "@/hooks/queries/useMarketplaceQueries";
+} from '@/hooks/queries/useMarketplaceQueries';
 import {
   AdminModerationProductStatus,
   AdminProductQueryParams,
@@ -37,87 +37,82 @@ import {
   Product,
   ProductAvailability,
   ProductStatus,
-} from "@/types";
-import { DataTable, DataTableColumn } from "@/components/ui/DataTable";
-import { SafeImage } from "@/components/ui/SafeImage";
-import { PriceTag } from "@/components/ui/PriceTag";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { ErrorState } from "@/components/ui/ErrorState";
-import { formatDate, formatDateTime, formatPKR } from "@/lib/format";
+} from '@/types';
+import { DataTable, DataTableColumn } from '@/components/ui/DataTable';
+import { SafeImage } from '@/components/ui/SafeImage';
+import { ShopAvatar } from '@/components/ui/ShopMedia';
+import { PriceTag } from '@/components/ui/PriceTag';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { formatDate, formatDateTime, formatPKR } from '@/lib/format';
 
-const STATUS_OPTIONS: Array<{ value: ProductStatus | ""; label: string }> = [
-  { value: "", label: "All Statuses" },
-  { value: "ACTIVE", label: "Active" },
-  { value: "DRAFT", label: "Draft" },
-  { value: "OUT_OF_STOCK", label: "Out of Stock" },
-  { value: "DISABLED", label: "Disabled" },
-  { value: "REMOVED", label: "Removed" },
+const STATUS_OPTIONS: Array<{ value: ProductStatus | ''; label: string }> = [
+  { value: '', label: 'All Statuses' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'DRAFT', label: 'Draft' },
+  { value: 'OUT_OF_STOCK', label: 'Out of Stock' },
+  { value: 'DISABLED', label: 'Disabled' },
+  { value: 'REMOVED', label: 'Removed' },
 ];
 
-const AVAILABILITY_OPTIONS: Array<{
-  value: ProductAvailability | "";
-  label: string;
-}> = [
-  { value: "", label: "All Availability" },
-  { value: "IN_STOCK", label: "In Stock" },
-  { value: "OUT_OF_STOCK", label: "Out of Stock" },
+const AVAILABILITY_OPTIONS: Array<{ value: ProductAvailability | ''; label: string }> = [
+  { value: '', label: 'All Availability' },
+  { value: 'IN_STOCK', label: 'In Stock' },
+  { value: 'OUT_OF_STOCK', label: 'Out of Stock' },
 ];
 
 const SORT_OPTIONS: Array<{ value: AdminProductSortBy; label: string }> = [
-  { value: "product.created_at", label: "Newest Created" },
-  { value: "product.updated_at", label: "Recently Updated" },
-  { value: "product.final_price", label: "Final Price" },
-  { value: "product.name", label: "Product Name" },
-  { value: "product.stock_quantity", label: "Stock Quantity" },
-  { value: "product.sold_count", label: "Sold Count" },
-  { value: "product.rating_avg", label: "Average Rating" },
+  { value: 'product.created_at', label: 'Newest Created' },
+  { value: 'product.updated_at', label: 'Recently Updated' },
+  { value: 'product.final_price', label: 'Final Price' },
+  { value: 'product.name', label: 'Product Name' },
+  { value: 'product.stock_quantity', label: 'Stock Quantity' },
+  { value: 'product.sold_count', label: 'Sold Count' },
+  { value: 'product.rating_avg', label: 'Average Rating' },
 ];
 
 function extractResponseMessage(res: unknown, fallback: string): string {
-  if (typeof res === "string" && res.trim()) return res.trim();
-  if (res && typeof res === "object") {
+  if (typeof res === 'string' && res.trim()) return res.trim();
+  if (res && typeof res === 'object') {
     const obj = res as Record<string, unknown>;
-    if (typeof obj.message === "string" && obj.message.trim()) {
+    if (typeof obj.message === 'string' && obj.message.trim()) {
       return obj.message.trim();
     }
   }
   return fallback;
 }
 
-function formatRemovalActor(removedBy?: "SELLER" | "ADMIN" | null): string | null {
+function formatRemovalActor(removedBy?: 'SELLER' | 'ADMIN' | null): string | null {
   if (!removedBy) return null;
-  if (removedBy === "SELLER") return "Removed by Seller";
-  if (removedBy === "ADMIN") return "Removed by Admin";
+  if (removedBy === 'SELLER') return 'Removed by Seller';
+  if (removedBy === 'ADMIN') return 'Removed by Admin';
   return null;
 }
 
 function formatDisabledActor(disabledBy?: string | null): string | null {
   if (!disabledBy || !disabledBy.trim()) return null;
   const normalized = disabledBy.trim().toUpperCase();
-  if (normalized === "SELLER") return "Disabled by Seller";
-  if (normalized === "ADMIN") return "Disabled by Admin";
+  if (normalized === 'SELLER') return 'Disabled by Seller';
+  if (normalized === 'ADMIN') return 'Disabled by Admin';
   return `Disabled by ${disabledBy.trim()}`;
 }
 
 export function AdminProductsManager() {
   // Filter & query state aligned strictly with OpenAPI GET /api/v1/admin/products
-  const [statusFilter, setStatusFilter] = useState<ProductStatus | "">("");
-  const [availabilityFilter, setAvailabilityFilter] = useState<
-    ProductAvailability | ""
-  >("");
-  const [primaryCategoryId, setPrimaryCategoryId] = useState("");
-  const [shopCategoryId, setShopCategoryId] = useState("");
-  const [minPriceInput, setMinPriceInput] = useState("");
-  const [maxPriceInput, setMaxPriceInput] = useState("");
-  const [debouncedMinPrice, setDebouncedMinPrice] = useState("");
-  const [debouncedMaxPrice, setDebouncedMaxPrice] = useState("");
+  const [statusFilter, setStatusFilter] = useState<ProductStatus | ''>('');
+  const [availabilityFilter, setAvailabilityFilter] = useState<ProductAvailability | ''>('');
+  const [primaryCategoryId, setPrimaryCategoryId] = useState('');
+  const [shopCategoryId, setShopCategoryId] = useState('');
+  const [minPriceInput, setMinPriceInput] = useState('');
+  const [maxPriceInput, setMaxPriceInput] = useState('');
+  const [debouncedMinPrice, setDebouncedMinPrice] = useState('');
+  const [debouncedMaxPrice, setDebouncedMaxPrice] = useState('');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [tagsExpanded, setTagsExpanded] = useState(false);
-  const [sortBy, setSortBy] =
-    useState<AdminProductSortBy>("product.created_at");
+  const [sortBy, setSortBy] = useState<AdminProductSortBy>('product.created_at');
   const [page, setPage] = useState(1);
 
   // Detail drawer & moderation confirmation state
@@ -126,10 +121,9 @@ export function AdminProductsManager() {
   const [pendingActionId, setPendingActionId] = useState<string | null>(null);
   const [moderationConfirm, setModerationConfirm] = useState<{
     product: Product;
-    nextStatus: Extract<AdminModerationProductStatus, "DISABLED" | "REMOVED">;
+    nextStatus: Extract<AdminModerationProductStatus, 'DISABLED' | 'REMOVED'>;
   } | null>(null);
-  const [restoreConfirmProduct, setRestoreConfirmProduct] =
-    useState<Product | null>(null);
+  const [restoreConfirmProduct, setRestoreConfirmProduct] = useState<Product | null>(null);
 
   // Debounce min/max price inputs
   useEffect(() => {
@@ -142,15 +136,11 @@ export function AdminProductsManager() {
   }, [minPriceInput, maxPriceInput]);
 
   const parsedMinPrice =
-    debouncedMinPrice !== "" &&
-    !Number.isNaN(Number(debouncedMinPrice)) &&
-    Number(debouncedMinPrice) >= 0
+    debouncedMinPrice !== '' && !Number.isNaN(Number(debouncedMinPrice)) && Number(debouncedMinPrice) >= 0
       ? Number(debouncedMinPrice)
       : undefined;
   const parsedMaxPrice =
-    debouncedMaxPrice !== "" &&
-    !Number.isNaN(Number(debouncedMaxPrice)) &&
-    Number(debouncedMaxPrice) >= 0
+    debouncedMaxPrice !== '' && !Number.isNaN(Number(debouncedMaxPrice)) && Number(debouncedMaxPrice) >= 0
       ? Number(debouncedMaxPrice)
       : undefined;
 
@@ -186,7 +176,7 @@ export function AdminProductsManager() {
       selectedTagIds,
       sortBy,
       page,
-    ],
+    ]
   );
 
   const {
@@ -200,16 +190,16 @@ export function AdminProductsManager() {
   const { data: platformCatsRes } = useAdminPlatformCategories({
     page: 1,
     limit: 100,
-    sortBy: "name",
-    sortOrder: "ASC",
+    sortBy: 'name',
+    sortOrder: 'ASC',
   });
   const { data: sellerColsRes } = useAdminSellerCollections({
     page: 1,
     limit: 100,
-    sortBy: "name",
-    sortOrder: "ASC",
+    sortBy: 'name',
+    sortOrder: 'ASC',
   });
-  const { data: tagsRes } = useAdminProductTags("ACTIVE");
+  const { data: tagsRes } = useAdminProductTags('ACTIVE');
 
   const {
     data: detailRes,
@@ -231,13 +221,13 @@ export function AdminProductsManager() {
   // Close drawer on Escape unless confirmation dialog is open
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== 'Escape') return;
       if (detailSeed && !moderationConfirm && !restoreConfirmProduct) {
         setDetailSeed(null);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [detailSeed, moderationConfirm, restoreConfirmProduct]);
 
   const products = productsRes?.data || [];
@@ -254,41 +244,39 @@ export function AdminProductsManager() {
       minPriceInput.trim() ||
       maxPriceInput.trim() ||
       selectedTagIds.length > 0 ||
-      sortBy !== "product.created_at",
+      sortBy !== 'product.created_at'
   );
 
   const resetFilters = () => {
-    setStatusFilter("");
-    setAvailabilityFilter("");
-    setPrimaryCategoryId("");
-    setShopCategoryId("");
-    setMinPriceInput("");
-    setMaxPriceInput("");
-    setDebouncedMinPrice("");
-    setDebouncedMaxPrice("");
+    setStatusFilter('');
+    setAvailabilityFilter('');
+    setPrimaryCategoryId('');
+    setShopCategoryId('');
+    setMinPriceInput('');
+    setMaxPriceInput('');
+    setDebouncedMinPrice('');
+    setDebouncedMaxPrice('');
     setSelectedTagIds([]);
-    setSortBy("product.created_at");
+    setSortBy('product.created_at');
     setPage(1);
   };
 
   const toggleTagId = (tagId: string) => {
     setSelectedTagIds((prev) =>
-      prev.includes(tagId)
-        ? prev.filter((id) => id !== tagId)
-        : [...prev, tagId],
+      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
     );
     setPage(1);
   };
 
   const handleSortColumn = (colKey: string) => {
     if (
-      colKey === "product.name" ||
-      colKey === "product.final_price" ||
-      colKey === "product.stock_quantity" ||
-      colKey === "product.created_at" ||
-      colKey === "product.sold_count" ||
-      colKey === "product.rating_avg" ||
-      colKey === "product.updated_at"
+      colKey === 'product.name' ||
+      colKey === 'product.final_price' ||
+      colKey === 'product.stock_quantity' ||
+      colKey === 'product.created_at' ||
+      colKey === 'product.sold_count' ||
+      colKey === 'product.rating_avg' ||
+      colKey === 'product.updated_at'
     ) {
       setSortBy(colKey);
       setPage(1);
@@ -297,7 +285,7 @@ export function AdminProductsManager() {
 
   const applyProductStatus = async (
     product: Product,
-    nextStatus: AdminModerationProductStatus,
+    nextStatus: AdminModerationProductStatus
   ) => {
     setPendingActionId(product.id);
     try {
@@ -311,16 +299,14 @@ export function AdminProductsManager() {
       toast.success(
         extractResponseMessage(
           res,
-          `Product "${product.name}" status updated to ${nextStatus}.`,
-        ),
+          `Product "${product.name}" status updated to ${nextStatus}.`
+        )
       );
       if (moderationConfirm?.product.id === product.id) {
         setModerationConfirm(null);
       }
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to update product status.",
-      );
+      toast.error(err instanceof Error ? err.message : 'Failed to update product status.');
     } finally {
       setPendingActionId(null);
     }
@@ -336,7 +322,7 @@ export function AdminProductsManager() {
         } else {
           setDetailSeed({
             ...product,
-            status: "DRAFT",
+            status: 'DRAFT',
             removed_by: null,
             removed_at: null,
           });
@@ -345,16 +331,12 @@ export function AdminProductsManager() {
       toast.success(
         extractResponseMessage(
           res,
-          `"${product.name}" restored to Draft. The seller can review and activate it.`,
-        ),
+          `"${product.name}" restored to Draft. The seller can review and activate it.`
+        )
       );
       setRestoreConfirmProduct(null);
     } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Failed to restore product to Draft.",
-      );
+      toast.error(err instanceof Error ? err.message : 'Failed to restore product to Draft.');
     } finally {
       setPendingActionId(null);
     }
@@ -362,8 +344,8 @@ export function AdminProductsManager() {
 
   const columns: DataTableColumn<Product>[] = [
     {
-      key: "product.name",
-      header: "Product",
+      key: 'product.name',
+      header: 'Product',
       sortable: true,
       render: (row) => {
         const thumbUrl = row.images?.[0] || null;
@@ -377,9 +359,7 @@ export function AdminProductsManager() {
                 fill
                 sizes="44px"
                 className="object-cover"
-                fallbackIcon={
-                  <Package className="w-4 h-4 text-text-muted opacity-50" />
-                }
+                fallbackIcon={<Package className="w-4 h-4 text-text-muted opacity-50" />}
               />
             </div>
             <div className="min-w-0 space-y-0.5">
@@ -387,7 +367,7 @@ export function AdminProductsManager() {
                 {row.name}
               </p>
               <div className="flex items-center gap-1.5 text-xs text-text-muted truncate max-w-[260px]">
-                <span>{row.primaryCategoryName || "Uncategorized"}</span>
+                <span>{row.primaryCategoryName || 'Uncategorized'}</span>
                 {row.brand && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -401,52 +381,53 @@ export function AdminProductsManager() {
       },
     },
     {
-      key: "shop",
-      header: "Shop & Seller",
+      key: 'shop',
+      header: 'Shop & Seller',
       render: (row) => (
         <div className="min-w-[150px] space-y-0.5">
           <p className="text-sm font-medium text-on-surface truncate max-w-[180px]">
-            {row.shopName || "—"}
+            {row.shopName || '—'}
           </p>
           {(row.sellerBusinessName || row.sellerName || row.shopCity) && (
             <p className="text-xs text-text-muted truncate max-w-[180px]">
               {[row.sellerBusinessName || row.sellerName, row.shopCity]
                 .filter(Boolean)
-                .join(" · ")}
+                .join(' · ')}
             </p>
           )}
         </div>
       ),
     },
     {
-      key: "product.final_price",
-      header: "Price",
+      key: 'product.final_price',
+      header: 'Price',
       sortable: true,
       render: (row) => (
-        <PriceTag price={row.finalPrice} compareAtPrice={row.price} size="sm" />
+        <PriceTag
+          price={row.finalPrice}
+          compareAtPrice={row.price}
+          size="sm"
+        />
       ),
     },
     {
-      key: "product.stock_quantity",
-      header: "Inventory & Stats",
+      key: 'product.stock_quantity',
+      header: 'Inventory & Stats',
       sortable: true,
       render: (row) => {
-        const isInStock = row.availability
-          ? row.availability === "IN_STOCK"
-          : row.stock > 0;
+        const isInStock =
+          row.availability ? row.availability === 'IN_STOCK' : row.stock > 0;
         return (
           <div className="space-y-0.5 min-w-[130px]">
             <p className="text-xs font-medium text-on-surface tabular-nums">
-              {row.stock} units ·{" "}
-              <span
-                className={isInStock ? "text-emerald-700" : "text-amber-700"}
-              >
-                {isInStock ? "In Stock" : "Out of Stock"}
+              {row.stock} units ·{' '}
+              <span className={isInStock ? 'text-emerald-700' : 'text-amber-700'}>
+                {isInStock ? 'In Stock' : 'Out of Stock'}
               </span>
             </p>
             <div className="flex items-center gap-2 text-[11px] text-text-muted tabular-nums">
               <span>{row.sold_count ?? 0} sold</span>
-              {typeof row.rating === "number" && (
+              {typeof row.rating === 'number' && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-0.5">
@@ -461,35 +442,28 @@ export function AdminProductsManager() {
       },
     },
     {
-      key: "status",
-      header: "Status",
+      key: 'status',
+      header: 'Status',
       render: (row) => {
         const removalActorLabel =
-          row.status === "REMOVED" ? formatRemovalActor(row.removed_by) : null;
+          row.status === 'REMOVED' ? formatRemovalActor(row.removed_by) : null;
         const disabledActorLabel =
-          row.status === "DISABLED"
-            ? formatDisabledActor(row.disabled_by)
-            : null;
+          row.status === 'DISABLED' ? formatDisabledActor(row.disabled_by) : null;
 
         return (
           <div className="space-y-1 min-w-[140px]">
             <StatusBadge status={row.status} />
-            {row.status === "REMOVED" &&
-              (removalActorLabel || row.removed_at) && (
-                <div className="text-[11px] text-text-muted leading-snug space-y-0.5">
-                  {removalActorLabel && (
-                    <p className="font-medium text-on-surface-variant">
-                      {removalActorLabel}
-                    </p>
-                  )}
-                  {row.removed_at && (
-                    <p className="tabular-nums">
-                      {formatDateTime(row.removed_at)}
-                    </p>
-                  )}
-                </div>
-              )}
-            {row.status === "DISABLED" && disabledActorLabel && (
+            {row.status === 'REMOVED' && (removalActorLabel || row.removed_at) && (
+              <div className="text-[11px] text-text-muted leading-snug space-y-0.5">
+                {removalActorLabel && (
+                  <p className="font-medium text-on-surface-variant">{removalActorLabel}</p>
+                )}
+                {row.removed_at && (
+                  <p className="tabular-nums">{formatDateTime(row.removed_at)}</p>
+                )}
+              </div>
+            )}
+            {row.status === 'DISABLED' && disabledActorLabel && (
               <p className="text-[11px] font-medium text-text-muted leading-snug">
                 {disabledActorLabel}
               </p>
@@ -499,13 +473,12 @@ export function AdminProductsManager() {
       },
     },
     {
-      key: "actions",
-      header: "Moderation",
-      align: "right",
+      key: 'actions',
+      header: 'Moderation',
+      align: 'right',
       render: (row) => {
         const isBusy =
-          (mutations.updateProductStatus.isPending ||
-            mutations.restoreProduct.isPending) &&
+          (mutations.updateProductStatus.isPending || mutations.restoreProduct.isPending) &&
           pendingActionId === row.id;
 
         return (
@@ -525,7 +498,7 @@ export function AdminProductsManager() {
               <span className="sr-only sm:not-sr-only">View</span>
             </Button>
 
-            {row.status === "REMOVED" ? (
+            {row.status === 'REMOVED' ? (
               <Button
                 type="button"
                 variant="outline"
@@ -544,13 +517,13 @@ export function AdminProductsManager() {
               </Button>
             ) : (
               <>
-                {row.status !== "ACTIVE" && (
+                {row.status !== 'ACTIVE' && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     disabled={isBusy}
-                    onClick={() => applyProductStatus(row, "ACTIVE")}
+                    onClick={() => applyProductStatus(row, 'ACTIVE')}
                     title="Activate product"
                     className="text-status-success border-emerald-200 hover:bg-emerald-50"
                   >
@@ -563,19 +536,16 @@ export function AdminProductsManager() {
                   </Button>
                 )}
 
-                {(row.status === "ACTIVE" ||
-                  row.status === "DRAFT" ||
-                  row.status === "OUT_OF_STOCK") && (
+                {(row.status === 'ACTIVE' ||
+                  row.status === 'DRAFT' ||
+                  row.status === 'OUT_OF_STOCK') && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     disabled={isBusy}
                     onClick={() =>
-                      setModerationConfirm({
-                        product: row,
-                        nextStatus: "DISABLED",
-                      })
+                      setModerationConfirm({ product: row, nextStatus: 'DISABLED' })
                     }
                     title="Disable product"
                     className="text-amber-700 border-amber-200 hover:bg-amber-50"
@@ -591,10 +561,7 @@ export function AdminProductsManager() {
                   size="sm"
                   disabled={isBusy}
                   onClick={() =>
-                    setModerationConfirm({
-                      product: row,
-                      nextStatus: "REMOVED",
-                    })
+                    setModerationConfirm({ product: row, nextStatus: 'REMOVED' })
                   }
                   title="Remove product"
                 >
@@ -611,12 +578,10 @@ export function AdminProductsManager() {
 
   const totalCount = meta?.total ?? products.length;
   const detailImages = activeDetail?.images || [];
-  const currentGalleryImage =
-    detailImages[activeImageIndex] || detailImages[0] || null;
+  const currentGalleryImage = detailImages[activeImageIndex] || detailImages[0] || null;
   const isDetailActionPending =
     Boolean(activeDetail) &&
-    (mutations.updateProductStatus.isPending ||
-      mutations.restoreProduct.isPending) &&
+    (mutations.updateProductStatus.isPending || mutations.restoreProduct.isPending) &&
     pendingActionId === activeDetail?.id;
 
   return (
@@ -628,22 +593,16 @@ export function AdminProductsManager() {
             Marketplace Product Moderation
           </h1>
           <p className="text-sm text-text-muted mt-0.5">
-            Inspect listings across all merchant shops, filter catalog
-            inventory, and enforce product status compliance.
+            Inspect listings across all merchant shops, filter catalog inventory, and enforce product status compliance.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span className="text-xs font-medium text-text-muted tabular-nums px-2">
-            {totalCount} {totalCount === 1 ? "product" : "products"}
+            {totalCount} {totalCount === 1 ? 'product' : 'products'}
           </span>
           {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={resetFilters}
-            >
+            <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset Filters</span>
             </Button>
@@ -655,9 +614,7 @@ export function AdminProductsManager() {
             disabled={isFetching}
             onClick={() => refetch()}
           >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`}
-            />
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </Button>
         </div>
@@ -679,7 +636,7 @@ export function AdminProductsManager() {
               <Tags className="w-3.5 h-3.5" />
               <span>
                 Filter by Tags
-                {selectedTagIds.length > 0 ? ` (${selectedTagIds.length})` : ""}
+                {selectedTagIds.length > 0 ? ` (${selectedTagIds.length})` : ''}
               </span>
               {tagsExpanded ? (
                 <ChevronUp className="w-3.5 h-3.5" />
@@ -693,23 +650,20 @@ export function AdminProductsManager() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
           {/* Status */}
           <div className="space-y-1">
-            <label
-              htmlFor="admin-prod-status"
-              className="text-[11px] font-semibold text-text-muted block"
-            >
+            <label htmlFor="admin-prod-status" className="text-[11px] font-semibold text-text-muted block">
               Status
             </label>
             <select
               id="admin-prod-status"
               value={statusFilter}
               onChange={(e) => {
-                setStatusFilter(e.target.value as ProductStatus | "");
+                setStatusFilter(e.target.value as ProductStatus | '');
                 setPage(1);
               }}
               className="w-full h-10 px-3 rounded-lg border border-border-slate bg-surface-card text-xs font-medium text-on-surface focus:outline-none focus:border-primary-container"
             >
               {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value || "ALL"} value={opt.value}>
+                <option key={opt.value || 'ALL'} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
@@ -718,25 +672,20 @@ export function AdminProductsManager() {
 
           {/* Availability */}
           <div className="space-y-1">
-            <label
-              htmlFor="admin-prod-avail"
-              className="text-[11px] font-semibold text-text-muted block"
-            >
+            <label htmlFor="admin-prod-avail" className="text-[11px] font-semibold text-text-muted block">
               Availability
             </label>
             <select
               id="admin-prod-avail"
               value={availabilityFilter}
               onChange={(e) => {
-                setAvailabilityFilter(
-                  e.target.value as ProductAvailability | "",
-                );
+                setAvailabilityFilter(e.target.value as ProductAvailability | '');
                 setPage(1);
               }}
               className="w-full h-10 px-3 rounded-lg border border-border-slate bg-surface-card text-xs font-medium text-on-surface focus:outline-none focus:border-primary-container"
             >
               {AVAILABILITY_OPTIONS.map((opt) => (
-                <option key={opt.value || "ALL"} value={opt.value}>
+                <option key={opt.value || 'ALL'} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
@@ -745,10 +694,7 @@ export function AdminProductsManager() {
 
           {/* Primary Platform Category */}
           <div className="space-y-1">
-            <label
-              htmlFor="admin-prod-cat"
-              className="text-[11px] font-semibold text-text-muted block"
-            >
+            <label htmlFor="admin-prod-cat" className="text-[11px] font-semibold text-text-muted block">
               Platform Category
             </label>
             <select
@@ -771,10 +717,7 @@ export function AdminProductsManager() {
 
           {/* Shop Collection */}
           <div className="space-y-1">
-            <label
-              htmlFor="admin-prod-shop-cat"
-              className="text-[11px] font-semibold text-text-muted block"
-            >
+            <label htmlFor="admin-prod-shop-cat" className="text-[11px] font-semibold text-text-muted block">
               Shop Collection
             </label>
             <select
@@ -797,10 +740,7 @@ export function AdminProductsManager() {
 
           {/* Min Price */}
           <div className="space-y-1">
-            <label
-              htmlFor="admin-prod-min-price"
-              className="text-[11px] font-semibold text-text-muted block"
-            >
+            <label htmlFor="admin-prod-min-price" className="text-[11px] font-semibold text-text-muted block">
               Min Price (PKR)
             </label>
             <Input
@@ -810,7 +750,7 @@ export function AdminProductsManager() {
               value={minPriceInput}
               onChange={(e) => setMinPriceInput(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (e.key === 'Enter') {
                   e.preventDefault();
                   setDebouncedMinPrice(minPriceInput.trim());
                   setPage(1);
@@ -823,10 +763,7 @@ export function AdminProductsManager() {
 
           {/* Max Price */}
           <div className="space-y-1">
-            <label
-              htmlFor="admin-prod-max-price"
-              className="text-[11px] font-semibold text-text-muted block"
-            >
+            <label htmlFor="admin-prod-max-price" className="text-[11px] font-semibold text-text-muted block">
               Max Price (PKR)
             </label>
             <Input
@@ -836,7 +773,7 @@ export function AdminProductsManager() {
               value={maxPriceInput}
               onChange={(e) => setMaxPriceInput(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (e.key === 'Enter') {
                   e.preventDefault();
                   setDebouncedMaxPrice(maxPriceInput.trim());
                   setPage(1);
@@ -849,10 +786,7 @@ export function AdminProductsManager() {
 
           {/* Sort By */}
           <div className="space-y-1">
-            <label
-              htmlFor="admin-prod-sort"
-              className="text-[11px] font-semibold text-text-muted block"
-            >
+            <label htmlFor="admin-prod-sort" className="text-[11px] font-semibold text-text-muted block">
               Sort By
             </label>
             <select
@@ -875,8 +809,7 @@ export function AdminProductsManager() {
 
         {isPriceRangeInvalid && (
           <p className="text-xs text-status-danger">
-            Minimum price cannot exceed maximum price. Price bounds will apply
-            once corrected.
+            Minimum price cannot exceed maximum price. Price bounds will apply once corrected.
           </p>
         )}
 
@@ -885,8 +818,7 @@ export function AdminProductsManager() {
           <div className="pt-3 border-t border-border-slate space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-text-muted">
-                Select one or more product tags (matches products carrying any
-                selected tag)
+                Select one or more product tags (matches products carrying any selected tag)
               </span>
               {selectedTagIds.length > 0 && (
                 <button
@@ -912,8 +844,8 @@ export function AdminProductsManager() {
                     aria-pressed={selected}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                       selected
-                        ? "bg-primary-container text-on-primary border-primary-container"
-                        : "bg-surface-page text-on-surface border-border-slate hover:border-primary/50"
+                        ? 'bg-primary-container text-on-primary border-primary-container'
+                        : 'bg-surface-page text-on-surface border-border-slate hover:border-primary/50'
                     }`}
                   >
                     {tag.name}
@@ -936,8 +868,8 @@ export function AdminProductsManager() {
           error instanceof Error
             ? error.message
             : error
-              ? "Failed to load marketplace products."
-              : null
+            ? 'Failed to load marketplace products.'
+            : null
         }
         onRetry={() => refetch()}
         onRowClick={(row) => setDetailSeed(row)}
@@ -952,13 +884,13 @@ export function AdminProductsManager() {
         onSort={handleSortColumn}
         emptyTitle={
           hasActiveFilters
-            ? "No products match the selected filters"
-            : "No marketplace products found"
+            ? 'No products match the selected filters'
+            : 'No marketplace products found'
         }
         emptyDescription={
           hasActiveFilters
-            ? "Adjust or reset your category, price, status, or tag filters to inspect more listings."
-            : "Products listed by approved merchant shops will appear here."
+            ? 'Adjust or reset your category, price, status, or tag filters to inspect more listings.'
+            : 'Products listed by approved merchant shops will appear here.'
         }
       />
 
@@ -1023,19 +955,18 @@ export function AdminProductsManager() {
                   message={
                     detailError instanceof Error
                       ? detailError.message
-                      : "Failed to retrieve product details."
+                      : 'Failed to retrieve product details.'
                   }
                   onRetry={() => refetchDetail()}
                 />
               )}
 
               {/* Removal / Disable Moderation Audit Notice */}
-              {activeDetail.status === "REMOVED" && (
+              {activeDetail.status === 'REMOVED' && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-rose-800">
-                      {formatRemovalActor(activeDetail.removed_by) ||
-                        "Removed Product"}
+                      {formatRemovalActor(activeDetail.removed_by) || 'Removed Product'}
                     </span>
                     {activeDetail.removed_at && (
                       <span className="text-rose-700/90 tabular-nums">
@@ -1044,27 +975,21 @@ export function AdminProductsManager() {
                     )}
                   </div>
                   <p className="text-xs text-rose-900/80 leading-relaxed">
-                    Direct status updates are unavailable while a product is
-                    removed. Restoring moves this product back to{" "}
-                    <span className="font-semibold">DRAFT</span> (not ACTIVE) so
-                    the seller can review and activate it through the normal
-                    activation flow.
+                    Direct status updates are unavailable while a product is removed. Restoring moves this product back to <span className="font-semibold">DRAFT</span> (not ACTIVE) so the seller can review and activate it through the normal activation flow.
                   </p>
                 </div>
               )}
 
-              {activeDetail.status === "DISABLED" &&
-                activeDetail.disabled_by && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-1">
-                    <p className="text-xs font-semibold text-amber-900">
-                      {formatDisabledActor(activeDetail.disabled_by)}
-                    </p>
-                    <p className="text-xs text-amber-800/85 leading-relaxed">
-                      This listing is currently hidden from customer storefronts
-                      until activated.
-                    </p>
-                  </div>
-                )}
+              {activeDetail.status === 'DISABLED' && activeDetail.disabled_by && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-1">
+                  <p className="text-xs font-semibold text-amber-900">
+                    {formatDisabledActor(activeDetail.disabled_by)}
+                  </p>
+                  <p className="text-xs text-amber-800/85 leading-relaxed">
+                    This listing is currently hidden from customer storefronts until activated.
+                  </p>
+                </div>
+              )}
 
               {/* Gallery */}
               <div className="space-y-3">
@@ -1076,9 +1001,7 @@ export function AdminProductsManager() {
                     fill
                     sizes="(max-width: 640px) 100vw, 520px"
                     className="object-contain p-2"
-                    fallbackIcon={
-                      <Package className="w-10 h-10 text-text-muted opacity-40" />
-                    }
+                    fallbackIcon={<Package className="w-10 h-10 text-text-muted opacity-40" />}
                   />
                 </div>
                 {detailImages.length > 1 && (
@@ -1090,8 +1013,8 @@ export function AdminProductsManager() {
                         onClick={() => setActiveImageIndex(idx)}
                         className={`relative w-14 h-14 rounded-lg border overflow-hidden shrink-0 cursor-pointer ${
                           activeImageIndex === idx
-                            ? "border-primary ring-2 ring-primary/25"
-                            : "border-border-slate opacity-80 hover:opacity-100"
+                            ? 'border-primary ring-2 ring-primary/25'
+                            : 'border-border-slate opacity-80 hover:opacity-100'
                         }`}
                       >
                         <SafeImage
@@ -1100,9 +1023,7 @@ export function AdminProductsManager() {
                           fill
                           sizes="56px"
                           className="object-cover"
-                          fallbackIcon={
-                            <Package className="w-4 h-4 text-text-muted opacity-40" />
-                          }
+                          fallbackIcon={<Package className="w-4 h-4 text-text-muted opacity-40" />}
                         />
                       </button>
                     ))}
@@ -1131,21 +1052,15 @@ export function AdminProductsManager() {
                   <div>
                     <span className="text-text-muted block">Discount</span>
                     <span className="font-medium text-on-surface tabular-nums mt-0.5 block">
-                      {activeDetail.discount_type &&
-                      activeDetail.discount_type !== "NONE" &&
-                      Number(
-                        activeDetail.discount_value ?? activeDetail.discount,
-                      ) > 0
-                        ? activeDetail.discount_type === "PERCENTAGE"
+                      {activeDetail.discount_type && activeDetail.discount_type !== 'NONE'
+                        ? activeDetail.discount_type === 'PERCENTAGE'
                           ? `${activeDetail.discount_value ?? activeDetail.discount}%`
                           : `${formatPKR(activeDetail.discount_value)} off`
-                        : "None"}
+                        : 'None'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-text-muted block">
-                      Stock Quantity
-                    </span>
+                    <span className="text-text-muted block">Stock Quantity</span>
                     <span className="font-semibold text-on-surface tabular-nums mt-0.5 block">
                       {activeDetail.stock} units
                     </span>
@@ -1153,44 +1068,32 @@ export function AdminProductsManager() {
                   <div>
                     <span className="text-text-muted block">Availability</span>
                     <span className="font-medium text-on-surface mt-0.5 block">
-                      {(
-                        activeDetail.availability
-                          ? activeDetail.availability === "IN_STOCK"
-                          : activeDetail.stock > 0
-                      )
-                        ? "In Stock"
-                        : "Out of Stock"}
+                      {(activeDetail.availability
+                        ? activeDetail.availability === 'IN_STOCK'
+                        : activeDetail.stock > 0)
+                        ? 'In Stock'
+                        : 'Out of Stock'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-text-muted block">
-                      Units Sold / Rating
-                    </span>
+                    <span className="text-text-muted block">Units Sold / Rating</span>
                     <span className="font-medium text-on-surface tabular-nums mt-0.5 block">
-                      {(activeDetail.sold_count ?? 0) > 0
-                        ? `${activeDetail.sold_count} sold`
-                        : ""}
-                      {typeof activeDetail.rating === "number"
+                      {activeDetail.sold_count ?? 0} sold
+                      {typeof activeDetail.rating === 'number'
                         ? ` · ${activeDetail.rating.toFixed(1)} (${activeDetail.reviewsCount ?? 0})`
-                        : ""}
+                        : ''}
                     </span>
                   </div>
                 </div>
-                {Boolean(
-                  activeDetail.sale_starts_at ||
-                    activeDetail.sale_ends_at ||
-                    activeDetail.is_prepaid_only ||
-                    activeDetail.weightKg,
-                ) && (
+                {Boolean(activeDetail.sale_starts_at ||
+                  activeDetail.sale_ends_at ||
+                  activeDetail.is_prepaid_only ||
+                  activeDetail.weightKg) && (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted pt-1">
                     {activeDetail.weightKg !== undefined && (
-                      <span className="tabular-nums">
-                        Weight: {activeDetail.weightKg} kg
-                      </span>
+                      <span className="tabular-nums">Weight: {activeDetail.weightKg} kg</span>
                     )}
-                    {activeDetail.is_prepaid_only && (
-                      <span>Prepaid payment required</span>
-                    )}
+                    {activeDetail.is_prepaid_only && <span>Prepaid payment required</span>}
                     {activeDetail.sale_starts_at && (
                       <span className="tabular-nums">
                         Sale starts: {formatDate(activeDetail.sale_starts_at)}
@@ -1215,29 +1118,22 @@ export function AdminProductsManager() {
                   <div>
                     <span className="text-text-muted">Platform Category: </span>
                     <span className="font-semibold text-on-surface">
-                      {activeDetail.primaryCategoryName ||
-                        activeDetail.primary_category_id ||
-                        "—"}
+                      {activeDetail.primaryCategoryName || activeDetail.primary_category_id || '—'}
                     </span>
                   </div>
-                  {activeDetail.shop_categories &&
-                    activeDetail.shop_categories.length > 0 && (
-                      <div>
-                        <span className="text-text-muted">
-                          Shop Collections:{" "}
-                        </span>
-                        <span className="font-medium text-on-surface">
-                          {activeDetail.shop_categories
-                            .map((c) => c.name)
-                            .join(" · ")}
-                        </span>
-                      </div>
-                    )}
+                  {activeDetail.shop_categories && activeDetail.shop_categories.length > 0 && (
+                    <div>
+                      <span className="text-text-muted">Shop Collections: </span>
+                      <span className="font-medium text-on-surface">
+                        {activeDetail.shop_categories.map((c) => c.name).join(' · ')}
+                      </span>
+                    </div>
+                  )}
                   <div>
                     <span className="text-text-muted">Tags: </span>
                     {activeDetail.tags && activeDetail.tags.length > 0 ? (
                       <span className="font-medium text-on-surface">
-                        {activeDetail.tags.join(" · ")}
+                        {activeDetail.tags.join(' · ')}
                       </span>
                     ) : (
                       <span className="text-text-subtle">No tags assigned</span>
@@ -1255,54 +1151,38 @@ export function AdminProductsManager() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
                     <span className="text-text-muted block">Shop</span>
-                    <span className="font-semibold text-on-surface mt-0.5 block">
-                      {activeDetail.shopName || "—"}
-                      {activeDetail.shopCity
-                        ? ` · ${activeDetail.shopCity}`
-                        : ""}
-                    </span>
-                    {activeDetail.shopStatus && (
-                      <span className="text-[11px] text-text-muted">
-                        Shop Status: {activeDetail.shopStatus}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2 mt-1">
+                      <ShopAvatar
+                        src={activeDetail.shopLogo}
+                        name={activeDetail.shopName || 'Shop'}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <span className="font-semibold text-on-surface block truncate">
+                          {activeDetail.shopName || '—'}
+                          {activeDetail.shopCity ? ` · ${activeDetail.shopCity}` : ''}
+                        </span>
+                        {activeDetail.shopStatus && (
+                          <span className="text-[11px] text-text-muted block">
+                            Shop Status: {activeDetail.shopStatus}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  {/* Seller Details */}
                   <div>
-                    <span className="text-text-muted block">Seller Name</span>
-
+                    <span className="text-text-muted block">Seller</span>
                     <span className="font-medium text-on-surface mt-0.5 inline-flex items-center gap-1">
                       <Building2 className="w-3 h-3 text-text-subtle shrink-0" />
-
                       <span>
-                        {activeDetail.seller?.name ||
-                          activeDetail.sellerName ||
-                          "—"}
+                        {activeDetail.sellerBusinessName || activeDetail.sellerName || '—'}
                       </span>
                     </span>
-                  </div>
-
-                  <div>
-                    <span className="text-text-muted block">
-                      Seller Business
-                    </span>
-
-                    <span className="font-medium text-on-surface mt-0.5 block">
-                      {activeDetail.seller?.business_name ||
-                        activeDetail.sellerBusinessName ||
-                        "—"}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="text-text-muted block">Seller Email</span>
-
-                    <span className="font-medium text-on-surface mt-0.5 block break-all">
-                      {activeDetail.seller?.email ||
-                        activeDetail.seller?.business_email ||
-                        activeDetail.sellerEmail ||
-                        "—"}
-                    </span>
+                    {activeDetail.sellerEmail && (
+                      <span className="text-[11px] text-text-muted block break-all">
+                        {activeDetail.sellerEmail}
+                      </span>
+                    )}
                   </div>
                   <div>
                     <span className="text-text-muted block">Created At</span>
@@ -1317,23 +1197,21 @@ export function AdminProductsManager() {
                       {formatDateTime(activeDetail.updatedAt)}
                     </span>
                   </div>
-                  {activeDetail.status === "REMOVED" && (
+                  {activeDetail.status === 'REMOVED' && (
                     <>
                       <div>
                         <span className="text-text-muted block">Removed By</span>
                         <span className="font-medium text-on-surface mt-0.5 block">
-                          {activeDetail.removed_by === "SELLER"
-                            ? "Seller"
-                            : activeDetail.removed_by === "ADMIN"
-                              ? "Admin"
-                              : "—"}
+                          {activeDetail.removed_by === 'SELLER'
+                            ? 'Seller'
+                            : activeDetail.removed_by === 'ADMIN'
+                            ? 'Admin'
+                            : '—'}
                         </span>
                       </div>
                       {activeDetail.removed_at && (
                         <div>
-                          <span className="text-text-muted block">
-                            Removed At
-                          </span>
+                          <span className="text-text-muted block">Removed At</span>
                           <span className="font-medium text-on-surface tabular-nums mt-0.5 block">
                             {formatDateTime(activeDetail.removed_at)}
                           </span>
@@ -1341,21 +1219,18 @@ export function AdminProductsManager() {
                       )}
                     </>
                   )}
-                  {activeDetail.status === "DISABLED" &&
-                    activeDetail.disabled_by && (
-                      <div>
-                        <span className="text-text-muted block">
-                          Disabled By
-                        </span>
-                        <span className="font-medium text-on-surface mt-0.5 block">
-                          {activeDetail.disabled_by.toUpperCase() === "SELLER"
-                            ? "Seller"
-                            : activeDetail.disabled_by.toUpperCase() === "ADMIN"
-                              ? "Admin"
-                              : activeDetail.disabled_by}
-                        </span>
-                      </div>
-                    )}
+                  {activeDetail.status === 'DISABLED' && activeDetail.disabled_by && (
+                    <div>
+                      <span className="text-text-muted block">Disabled By</span>
+                      <span className="font-medium text-on-surface mt-0.5 block">
+                        {activeDetail.disabled_by.toUpperCase() === 'SELLER'
+                          ? 'Seller'
+                          : activeDetail.disabled_by.toUpperCase() === 'ADMIN'
+                          ? 'Admin'
+                          : activeDetail.disabled_by}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1365,15 +1240,14 @@ export function AdminProductsManager() {
                   Description
                 </h3>
                 <p className="text-sm text-on-surface-variant whitespace-pre-line leading-relaxed">
-                  {activeDetail.description ||
-                    "No product description provided."}
+                  {activeDetail.description || 'No product description provided.'}
                 </p>
               </div>
             </div>
 
             {/* Sticky Drawer Footer Moderation Actions */}
             <div className="p-4 border-t border-border-slate bg-surface-page flex flex-wrap items-center justify-end gap-2">
-              {activeDetail.status === "REMOVED" ? (
+              {activeDetail.status === 'REMOVED' ? (
                 <Button
                   type="button"
                   variant="pill"
@@ -1390,15 +1264,13 @@ export function AdminProductsManager() {
                 </Button>
               ) : (
                 <>
-                  {activeDetail.status !== "ACTIVE" && (
+                  {activeDetail.status !== 'ACTIVE' && (
                     <Button
                       type="button"
                       variant="pill"
                       size="sm"
                       disabled={isDetailActionPending}
-                      onClick={() =>
-                        applyProductStatus(activeDetail, "ACTIVE")
-                      }
+                      onClick={() => applyProductStatus(activeDetail, 'ACTIVE')}
                     >
                       {isDetailActionPending ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1409,9 +1281,9 @@ export function AdminProductsManager() {
                     </Button>
                   )}
 
-                  {(activeDetail.status === "ACTIVE" ||
-                    activeDetail.status === "DRAFT" ||
-                    activeDetail.status === "OUT_OF_STOCK") && (
+                  {(activeDetail.status === 'ACTIVE' ||
+                    activeDetail.status === 'DRAFT' ||
+                    activeDetail.status === 'OUT_OF_STOCK') && (
                     <Button
                       type="button"
                       variant="outline"
@@ -1420,7 +1292,7 @@ export function AdminProductsManager() {
                       onClick={() =>
                         setModerationConfirm({
                           product: activeDetail,
-                          nextStatus: "DISABLED",
+                          nextStatus: 'DISABLED',
                         })
                       }
                       className="text-amber-700 border-amber-200 hover:bg-amber-50"
@@ -1438,7 +1310,7 @@ export function AdminProductsManager() {
                     onClick={() =>
                       setModerationConfirm({
                         product: activeDetail,
-                        nextStatus: "REMOVED",
+                        nextStatus: 'REMOVED',
                       })
                     }
                   >
@@ -1459,28 +1331,23 @@ export function AdminProductsManager() {
           if (!open) setModerationConfirm(null);
         }}
         title={
-          moderationConfirm?.nextStatus === "REMOVED"
-            ? "Remove Product From Marketplace?"
-            : "Disable Product Listing?"
+          moderationConfirm?.nextStatus === 'REMOVED'
+            ? 'Remove Product From Marketplace?'
+            : 'Disable Product Listing?'
         }
         description={
-          moderationConfirm?.nextStatus === "REMOVED"
-            ? `Removing "${moderationConfirm?.product.name || ""}" marks it REMOVED and hides it from all customer storefronts while keeping historical order records intact.`
-            : `Disabling "${moderationConfirm?.product.name || ""}" immediately hides it from customer search and storefront catalogs until re-activated.`
+          moderationConfirm?.nextStatus === 'REMOVED'
+            ? `Removing "${moderationConfirm?.product.name || ''}" marks it REMOVED and hides it from all customer storefronts while keeping historical order records intact.`
+            : `Disabling "${moderationConfirm?.product.name || ''}" immediately hides it from customer search and storefront catalogs until re-activated.`
         }
         confirmLabel={
-          moderationConfirm?.nextStatus === "REMOVED"
-            ? "Remove Product"
-            : "Disable Product"
+          moderationConfirm?.nextStatus === 'REMOVED' ? 'Remove Product' : 'Disable Product'
         }
         variant="destructive"
         isLoading={mutations.updateProductStatus.isPending}
         onConfirm={() => {
           if (!moderationConfirm) return;
-          applyProductStatus(
-            moderationConfirm.product,
-            moderationConfirm.nextStatus,
-          );
+          applyProductStatus(moderationConfirm.product, moderationConfirm.nextStatus);
         }}
       />
 
@@ -1491,7 +1358,7 @@ export function AdminProductsManager() {
           if (!open) setRestoreConfirmProduct(null);
         }}
         title="Restore Removed Product to Draft?"
-        description={`Restoring "${restoreConfirmProduct?.name || ""}" moves it back to DRAFT (not ACTIVE), so the seller can review and activate it through the normal activation flow.`}
+        description={`Restoring "${restoreConfirmProduct?.name || ''}" moves it back to DRAFT (not ACTIVE), so the seller can review and activate it through the normal activation flow.`}
         confirmLabel="Restore to Draft"
         variant="default"
         isLoading={mutations.restoreProduct.isPending}

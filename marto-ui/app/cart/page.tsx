@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { StorefrontShell } from '@/components/storefront/StorefrontShell';
 import { SafeImage } from '@/components/ui/SafeImage';
+import { ShopAvatar } from '@/components/ui/ShopMedia';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -70,9 +71,12 @@ export default function CartPage() {
               {activeShop && (
                 <div className="rounded-2xl border border-border-slate bg-surface-card p-4 sm:p-5 flex items-center justify-between gap-4 shadow-[var(--shadow-level-1)]">
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-11 h-11 rounded-full bg-primary-container text-on-primary font-display font-bold text-base flex items-center justify-center shrink-0">
-                      {activeShop.name.charAt(0).toUpperCase()}
-                    </div>
+                    <ShopAvatar
+                      src={activeShop.logo}
+                      name={activeShop.name}
+                      size="md"
+                      className="rounded-full"
+                    />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <Store className="w-4 h-4 text-primary shrink-0" />

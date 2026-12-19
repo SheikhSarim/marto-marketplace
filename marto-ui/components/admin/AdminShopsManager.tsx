@@ -1,33 +1,28 @@
-"use client";
+'use client';
 
-import React, { useState } from "react";
-import { Store, Eye, X, ShieldAlert } from "lucide-react";
-import { toast } from "sonner";
+import React, { useState } from 'react';
+import { Eye, X, ShieldAlert } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   useAdminShops,
   useAdminSellerActions,
-} from "@/hooks/queries/useMarketplaceQueries";
-import { adminService } from "@/services/admin.service";
-import { AdminShopRecord, ShopStatus } from "@/types";
-import { DataTable, DataTableColumn } from "@/components/ui/DataTable";
-import { SafeImage } from "@/components/ui/SafeImage";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { formatDate } from "@/lib/format";
+} from '@/hooks/queries/useMarketplaceQueries';
+import { adminService } from '@/services/admin.service';
+import { AdminShopRecord, ShopStatus } from '@/types';
+import { DataTable, DataTableColumn } from '@/components/ui/DataTable';
+import { ShopAvatar, ShopCoverBanner } from '@/components/ui/ShopMedia';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { formatDate } from '@/lib/format';
 
 export function AdminShopsManager() {
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<ShopStatus | "">("");
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<ShopStatus | ''>('');
 
-  const {
-    data: shopsRes,
-    isLoading,
-    error,
-    refetch,
-  } = useAdminShops({
+  const { data: shopsRes, isLoading, error, refetch } = useAdminShops({
     page,
     limit: 10,
     search: search.trim() || undefined,
@@ -65,7 +60,7 @@ export function AdminShopsManager() {
       toast.success(`Shop status updated to ${statusChange.nextStatus}`);
       setStatusChange(null);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Status update failed.");
+      toast.error(err instanceof Error ? err.message : 'Status update failed.');
     }
   };
 
@@ -74,43 +69,39 @@ export function AdminShopsManager() {
 
   const columns: DataTableColumn<AdminShopRecord>[] = [
     {
-      key: "name",
-      header: "Shop",
+      key: 'name',
+      header: 'Shop',
       render: (row) => (
         <div className="flex items-center gap-3">
-          <div className="relative w-10 h-10 rounded-xl border border-border-slate bg-surface-container-low overflow-hidden shrink-0">
-            <SafeImage
-              src={row.logo}
-              alt={row.name}
-              fill
-              sizes="40px"
-              fallbackIcon={<Store className="w-4 h-4 opacity-40" />}
-            />
-          </div>
+          <ShopAvatar
+            src={row.logo_url || row.logoUrl || row.logo}
+            name={row.name}
+            size="md"
+          />
           <div>
             <p className="font-semibold text-on-surface">{row.name}</p>
-            <p className="text-xs text-text-muted">{row.city || "—"}</p>
+            <p className="text-xs text-text-muted">{row.city || '—'}</p>
           </div>
         </div>
       ),
     },
     {
-      key: "seller",
-      header: "Owner Business",
+      key: 'seller',
+      header: 'Owner Business',
       render: (row) => (
         <span className="text-sm text-on-surface-variant">
-          {row.seller?.business_name || row.seller?.user?.name || "—"}
+          {row.seller?.business_name || row.seller?.user?.name || '—'}
         </span>
       ),
     },
     {
-      key: "status",
-      header: "Status",
+      key: 'status',
+      header: 'Status',
       render: (row) => <StatusBadge status={row.status} />,
     },
     {
-      key: "created_at",
-      header: "Created",
+      key: 'created_at',
+      header: 'Created',
       render: (row) => (
         <span className="text-xs text-text-muted tabular-nums">
           {formatDate(row.created_at)}
@@ -118,39 +109,30 @@ export function AdminShopsManager() {
       ),
     },
     {
-      key: "actions",
-      header: "Governance",
-      align: "right",
+      key: 'actions',
+      header: 'Governance',
+      align: 'right',
       render: (row) => (
         <div className="inline-flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => handleInspectShop(row)}
-          >
+          <Button type="button" variant="ghost" size="sm" onClick={() => handleInspectShop(row)}>
             <Eye className="w-3.5 h-3.5" />
           </Button>
-          {row.status !== "ACTIVE" && (
+          {row.status !== 'ACTIVE' && (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() =>
-                setStatusChange({ shop: row, nextStatus: "ACTIVE" })
-              }
+              onClick={() => setStatusChange({ shop: row, nextStatus: 'ACTIVE' })}
             >
               Activate
             </Button>
           )}
-          {row.status === "ACTIVE" && (
+          {row.status === 'ACTIVE' && (
             <Button
               type="button"
               variant="destructive-outline"
               size="sm"
-              onClick={() =>
-                setStatusChange({ shop: row, nextStatus: "SUSPENDED" })
-              }
+              onClick={() => setStatusChange({ shop: row, nextStatus: 'SUSPENDED' })}
             >
               <ShieldAlert className="w-3.5 h-3.5" />
               <span>Suspend</span>
@@ -186,7 +168,7 @@ export function AdminShopsManager() {
         <select
           value={statusFilter}
           onChange={(e) => {
-            setStatusFilter(e.target.value as ShopStatus | "");
+            setStatusFilter(e.target.value as ShopStatus | '');
             setPage(1);
           }}
           aria-label="Filter shops by status"
@@ -224,9 +206,7 @@ export function AdminShopsManager() {
           <div className="w-full max-w-lg rounded-2xl border border-border-slate bg-surface-card p-6 shadow-[var(--shadow-level-3)] space-y-4">
             <div className="flex items-center justify-between border-b border-border-slate pb-3">
               <div className="flex items-center gap-2.5">
-                <h2 className="font-display font-bold text-lg text-on-surface">
-                  {detailShop.name}
-                </h2>
+                <h2 className="font-display font-bold text-lg text-on-surface">{detailShop.name}</h2>
                 <StatusBadge status={detailShop.status} />
               </div>
               <button
@@ -239,37 +219,63 @@ export function AdminShopsManager() {
             </div>
 
             {loadingDetail ? (
-              <div className="h-24 rounded-xl bg-surface-container-low animate-pulse" />
+              <div className="h-36 rounded-xl bg-surface-container-low animate-pulse" />
             ) : (
-              <div className="space-y-2.5 text-sm">
-                <p className="text-on-surface-variant">
-                  {detailShop.description || "No description provided."}
-                </p>
+              <div className="space-y-4 text-sm">
+                <div className="rounded-xl border border-border-slate overflow-hidden bg-surface-page">
+                  <ShopCoverBanner
+                    src={
+                      detailShop.cover_image_url ||
+                      detailShop.coverImageUrl ||
+                      detailShop.cover_image
+                    }
+                    name={detailShop.name}
+                    className="h-28 border-b border-border-slate"
+                    sizes="512px"
+                  />
+                  <div className="px-4 py-3 flex items-center gap-3">
+                    <ShopAvatar
+                      src={detailShop.logo_url || detailShop.logoUrl || detailShop.logo}
+                      name={detailShop.name}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-on-surface truncate">
+                        {detailShop.name}
+                      </p>
+                      <p className="text-xs text-text-muted truncate">
+                        {detailShop.seller?.business_name ||
+                          detailShop.seller?.user?.name ||
+                          detailShop.city ||
+                          'Verified Merchant'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-on-surface-variant">{detailShop.description || 'No description provided.'}</p>
                 <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
                   <div>
                     <span className="text-text-muted">City</span>
-                    <p className="font-semibold text-on-surface">
-                      {detailShop.city || "—"}
-                    </p>
+                    <p className="font-semibold text-on-surface">{detailShop.city || '—'}</p>
                   </div>
                   <div>
                     <span className="text-text-muted">Contact Email</span>
-                    <p className="font-semibold text-on-surface">
-                      {detailShop.contact_email || "—"}
-                    </p>
+                    <p className="font-semibold text-on-surface">{detailShop.contact_email || '—'}</p>
                   </div>
                   <div>
                     <span className="text-text-muted">Contact Phone</span>
-                    <p className="font-semibold text-on-surface">
-                      {detailShop.contact_phone || "—"}
-                    </p>
+                    <p className="font-semibold text-on-surface">{detailShop.contact_phone || '—'}</p>
                   </div>
                   <div>
                     <span className="text-text-muted">Category</span>
                     <p className="font-semibold text-on-surface">
-                      {detailShop.shopCategory?.name ||
+                      {detailShop.category_name ||
+                        (typeof detailShop.category === 'string'
+                          ? detailShop.category
+                          : detailShop.category?.name) ||
                         detailShop.custom_category_name ||
-                        "—"}
+                        '—'}
                     </p>
                   </div>
                 </div>
@@ -277,11 +283,7 @@ export function AdminShopsManager() {
             )}
 
             <div className="flex justify-end pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDetailShop(null)}
-              >
+              <Button type="button" variant="outline" onClick={() => setDetailShop(null)}>
                 Close
               </Button>
             </div>
@@ -294,12 +296,10 @@ export function AdminShopsManager() {
         onOpenChange={(open) => {
           if (!open) setStatusChange(null);
         }}
-        title={`Change Shop Status to ${statusChange?.nextStatus || ""}?`}
-        description={`Updating "${statusChange?.shop.name || ""}" immediately updates its storefront visibility.`}
+        title={`Change Shop Status to ${statusChange?.nextStatus || ''}?`}
+        description={`Updating "${statusChange?.shop.name || ''}" immediately updates its storefront visibility.`}
         confirmLabel="Confirm Status Change"
-        variant={
-          statusChange?.nextStatus === "ACTIVE" ? "default" : "destructive"
-        }
+        variant={statusChange?.nextStatus === 'ACTIVE' ? 'default' : 'destructive'}
         isLoading={actions.updateShopStatus.isPending}
         onConfirm={handleConfirmStatus}
       />

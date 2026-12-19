@@ -4,12 +4,12 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Store, ShieldCheck, MapPin } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, MapPin } from 'lucide-react';
 import { StorefrontShell } from '@/components/storefront/StorefrontShell';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { ProductGridSkeleton } from '@/components/ui/Skeletons';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { SafeImage } from '@/components/ui/SafeImage';
+import { ShopAvatar, ShopCoverBanner } from '@/components/ui/ShopMedia';
 import { usePublicProducts, usePublicShopCollections } from '@/hooks/queries/useMarketplaceQueries';
 import { shopService } from '@/services/shop.service';
 import { isApiNotAvailableError } from '@/lib/api/errors';
@@ -57,34 +57,42 @@ export default function ShopStorefrontPage() {
         </Link>
 
         {/* Shop Banner Card */}
-        <div className="rounded-3xl border border-border-slate bg-surface-card p-6 sm:p-8 shadow-[var(--shadow-level-1)] flex flex-col sm:flex-row sm:items-center gap-5">
-          <div className="relative w-18 h-18 rounded-2xl border border-border-slate bg-surface-container-low overflow-hidden shrink-0">
-            <SafeImage
-              src={shop?.logo}
-              alt={inferredShopName}
-              fill
-              sizes="72px"
-              fallbackIcon={<Store className="w-7 h-7 opacity-40" />}
+        <div className="rounded-3xl border border-border-slate bg-surface-card shadow-[var(--shadow-level-1)] overflow-hidden">
+          <ShopCoverBanner
+            src={
+              shop?.cover_image_url ||
+              shop?.coverImageUrl ||
+              shop?.cover_image
+            }
+            name={inferredShopName}
+            className="h-36 sm:h-48 border-b border-border-slate"
+          />
+          <div className="p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end gap-5">
+            <ShopAvatar
+              src={shop?.logo_url || shop?.logoUrl || shop?.logo || products[0]?.shopLogo}
+              name={inferredShopName}
+              size="xl"
+              className="-mt-12 sm:-mt-14 shadow-md ring-4 ring-surface-card"
             />
-          </div>
-          <div className="space-y-1.5 flex-1">
-            <div className="flex items-center gap-2">
-              <h1 className="font-display font-bold text-2xl sm:text-3xl text-on-surface">
-                {inferredShopName}
-              </h1>
-              <ShieldCheck className="w-5 h-5 text-primary shrink-0" />
+            <div className="space-y-1.5 flex-1">
+              <div className="flex items-center gap-2">
+                <h1 className="font-display font-bold text-2xl sm:text-3xl text-on-surface">
+                  {inferredShopName}
+                </h1>
+                <ShieldCheck className="w-5 h-5 text-primary shrink-0" />
+              </div>
+              {inferredCity && (
+                <p className="text-sm text-text-muted inline-flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>Dispatches from {inferredCity}</span>
+                </p>
+              )}
+              {shop?.description && (
+                <p className="text-sm text-on-surface-variant max-w-2xl">
+                  {shop.description}
+                </p>
+              )}
             </div>
-            {inferredCity && (
-              <p className="text-sm text-text-muted inline-flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" />
-                <span>Dispatches from {inferredCity}</span>
-              </p>
-            )}
-            {shop?.description && (
-              <p className="text-sm text-on-surface-variant max-w-2xl">
-                {shop.description}
-              </p>
-            )}
           </div>
         </div>
 

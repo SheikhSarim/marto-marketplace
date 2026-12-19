@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '@/providers/CartContext';
 import { SafeImage } from '@/components/ui/SafeImage';
+import { ShopAvatar } from '@/components/ui/ShopMedia';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { formatPKR } from '@/lib/format';
@@ -101,9 +102,12 @@ export function CartDrawer() {
               {activeShop && (
                 <div className="rounded-xl border border-border-slate bg-surface-page p-3.5 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-display font-bold text-sm shrink-0">
-                      {activeShop.name.charAt(0).toUpperCase()}
-                    </div>
+                    <ShopAvatar
+                      src={activeShop.logo}
+                      name={activeShop.name}
+                      size="sm"
+                      className="rounded-full"
+                    />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <Store className="w-3.5 h-3.5 text-primary shrink-0" />

@@ -1,10 +1,10 @@
 'use client';
 
 import React from 'react';
-import { Store } from 'lucide-react';
 import { RoleGuard } from '@/components/auth/RoleGuard';
 import { DashboardLayout, SELLER_NAV_ITEMS } from '@/components/dashboard';
-import { useMyShop } from '@/hooks/queries/useMarketplaceQueries';
+import { useMyShop, useMyShopImageVersion } from '@/hooks/queries/useMarketplaceQueries';
+import { ShopAvatar } from '@/components/ui/ShopMedia';
 
 interface SellerPanelLayoutProps {
   children: React.ReactNode;
@@ -24,7 +24,10 @@ export function SellerPanelLayout({
   onSearch,
 }: SellerPanelLayoutProps) {
   const { data: shopRes } = useMyShop();
-  const shopName = shopRes?.data?.name || 'Marto Merchant';
+  const imageVersion = useMyShopImageVersion();
+  const shop = shopRes?.data;
+  const shopName = shop?.name || 'Marto Merchant';
+  const shopLogoUrl = shop?.logo_url || shop?.logoUrl || shop?.logo || null;
 
   return (
     <RoleGuard allowedRoles={['SELLER', 'SUPER_ADMIN']} loginPath="/seller/login">
@@ -38,9 +41,13 @@ export function SellerPanelLayout({
         brandSubtitle="Seller Console"
         brandHref="/seller/dashboard"
         brandIcon={
-          <div className="w-9 h-9 rounded-xl bg-primary-container text-on-primary flex items-center justify-center shrink-0">
-            <Store className="w-4 h-4" />
-          </div>
+          <ShopAvatar
+            src={shopLogoUrl}
+            name={shopName}
+            size="sm"
+            cacheVersion={imageVersion}
+            className="border-white/20 bg-surface-card"
+          />
         }
         onSearch={onSearch}
       >

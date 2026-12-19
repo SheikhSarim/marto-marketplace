@@ -281,6 +281,8 @@ export interface Product {
   shopCity?: string;
   shopStatus?: string;
   shopSlug?: string;
+  shopLogo?: string;
+  shopCoverImage?: string;
   categoryId: string;
   primary_category_id?: string;
   primaryCategoryName?: string;

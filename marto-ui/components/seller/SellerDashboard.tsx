@@ -5,16 +5,20 @@ import Link from 'next/link';
 import { Store, Package, LayoutGrid, ArrowRight } from 'lucide-react';
 import {
   useMyShop,
+  useMyShopImageVersion,
   useSellerProducts,
   useSellerCollections,
 } from '@/hooks/queries/useMarketplaceQueries';
+import { ShopAvatar } from '@/components/ui/ShopMedia';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { FeatureUnavailable } from '@/components/ui/FeatureUnavailable';
 import { Button } from '@/components/ui/button';
 
 export function SellerDashboard() {
   const { data: shopRes, isLoading: shopLoading } = useMyShop();
+  const imageVersion = useMyShopImageVersion();
   const shop = shopRes?.data;
+  const shopLogoUrl = shop?.logo_url || shop?.logoUrl || shop?.logo || null;
   const { data: productsRes } = useSellerProducts(shop?.id, { limit: 1 });
   const { data: collectionsRes } = useSellerCollections(shop?.id, { limit: 1 });
 
@@ -42,7 +46,10 @@ export function SellerDashboard() {
 
       {/* Real API Metric Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="rounded-2xl border border-border-slate bg-surface-card p-5 shadow-[var(--shadow-level-1)] space-y-2">
+        <Link
+          href="/seller/shop"
+          className="rounded-2xl border border-border-slate bg-surface-card p-5 shadow-[var(--shadow-level-1)] hover:border-primary/40 transition-colors space-y-2"
+        >
           <div className="flex items-center justify-between text-xs font-semibold text-text-muted">
             <span>Storefront Status</span>
             <Store className="w-4 h-4 text-primary" />
@@ -50,14 +57,22 @@ export function SellerDashboard() {
           {shopLoading ? (
             <div className="h-7 w-28 rounded bg-surface-container-low animate-pulse" />
           ) : (
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="font-display font-bold text-lg text-on-surface truncate">
-                {shop?.name || 'My Shop'}
-              </span>
+            <div className="flex items-center justify-between gap-2.5 pt-1">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ShopAvatar
+                  src={shopLogoUrl}
+                  name={shop?.name || 'My Shop'}
+                  size="sm"
+                  cacheVersion={imageVersion}
+                />
+                <span className="font-display font-bold text-lg text-on-surface truncate">
+                  {shop?.name || 'My Shop'}
+                </span>
+              </div>
               {shop?.status && <StatusBadge status={shop.status} />}
             </div>
           )}
-        </div>
+        </Link>
 
         <Link
           href="/seller/products"

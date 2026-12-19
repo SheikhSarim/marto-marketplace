@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/api-client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
 import { ApiNotAvailableError } from "@/lib/api/errors";
+import { extractShopImages } from "@/lib/utils";
 import {
   Shop,
   ApiResponse,
@@ -20,9 +21,7 @@ function unwrapRecord(raw: unknown): Record<string, unknown> {
 export function normalizeBackendShop(raw: unknown): Shop {
   const s = unwrapRecord(raw);
   const shopCat =
-    (s.shopCategory as Record<string, unknown> | undefined) ??
-    (s.shop_category as Record<string, unknown> | undefined) ??
-    undefined;
+    (s.shop_category as Record<string, unknown> | undefined) ?? undefined;
   const sellerObj =
     (s.seller as Record<string, unknown> | undefined) ?? undefined;
 
@@ -32,6 +31,7 @@ export function normalizeBackendShop(raw: unknown): Shop {
       : null;
 
   const name = typeof s.name === "string" ? s.name : "";
+  const { logoUrl, coverImageUrl } = extractShopImages(s);
 
   return {
     id: String(s.id || ""),
@@ -42,24 +42,13 @@ export function normalizeBackendShop(raw: unknown): Shop {
         ? s.slug
         : name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
     description: typeof s.description === "string" ? s.description : "",
-    logo:
-      (typeof s.logo === "string" && s.logo) ||
-      (typeof s.logo_url === "string" && s.logo_url) ||
-      undefined,
-    coverImage:
-      (typeof s.cover_image_url === "string" && s.cover_image_url) ||
-      (typeof s.cover_image === "string" && s.cover_image) ||
-      (typeof s.coverImage === "string" && s.coverImage) ||
-      undefined,
-
-    cover_image:
-      (typeof s.cover_image_url === "string" && s.cover_image_url) ||
-      (typeof s.cover_image === "string" && s.cover_image) ||
-      (typeof s.coverImage === "string" && s.coverImage) ||
-      undefined,
-
-    cover_image_url:
-      (typeof s.cover_image_url === "string" && s.cover_image_url) || undefined,
+    logo: logoUrl,
+    logo_url: logoUrl ?? null,
+    logoUrl: logoUrl ?? null,
+    // coverImage: coverImageUrl,
+    cover_image: coverImageUrl,
+    cover_image_url: coverImageUrl ?? null,
+    coverImageUrl: coverImageUrl ?? null,
     category:
       (typeof s.custom_category_name === "string" && s.custom_category_name) ||
       (typeof shopCat?.name === "string" && shopCat.name) ||
@@ -209,7 +198,7 @@ export const shopService = {
     const normalized = normalizeBackendShop(response);
 
     console.log("NORMALIZED SHOP:", normalized);
-    console.log("NORMALIZED COVER:", normalized.coverImage);
+    console.log("NORMALIZED COVER:", normalized.cover_image);
 
     return {
       ...response,

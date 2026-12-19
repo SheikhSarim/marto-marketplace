@@ -60,6 +60,7 @@ export const queryKeys = {
   publicShopCollections: (shopId: string) =>
     ["publicShopCollections", shopId] as const,
   activeShopCategories: ["activeShopCategories"] as const,
+  myShopImageVersion: ["myShopImageVersion"] as const,
   myShop: ["myShop"] as const,
   sellerProducts: (shopId: string, params?: Record<string, unknown>) =>
     ["sellerProducts", shopId, params] as const,
@@ -376,6 +377,16 @@ export function useMyShop(enabled = true) {
   });
 }
 
+export function useMyShopImageVersion() {
+  const { data } = useQuery<number>({
+    queryKey: queryKeys.myShopImageVersion,
+    queryFn: () => 0,
+    initialData: 0,
+    staleTime: Infinity,
+  });
+  return data ?? 0;
+}
+
 export function useUpdateMyShop() {
   const qc = useQueryClient();
   return useMutation({
@@ -389,10 +400,61 @@ export function useUpdateMyShopImages() {
   return useMutation({
     mutationFn: (formData: FormData) =>
       shopService.updateMyShopImages(formData),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.myShop }),
+    onSuccess: async (res) => {
+      const incoming = res?.data;
+      if (incoming) {
+        qc.setQueryData(queryKeys.myShop, (prev: unknown) => {
+          const prevRes = prev as
+            | { data?: Record<string, unknown> }
+            | undefined;
+          const prevShop = prevRes?.data;
+          if (!prevShop) {
+            return incoming.id && incoming.name ? res : prev;
+          }
+          const nextLogo =
+            incoming.logo_url || incoming.logoUrl || incoming.logo;
+          const nextCover =
+            incoming.cover_image_url ||
+            incoming.coverImageUrl ||
+            incoming.cover_image;
+          return {
+            ...(prevRes as object),
+            ...res,
+            data: {
+              ...prevShop,
+              ...(incoming.id ? { id: incoming.id } : {}),
+              ...(incoming.name ? { name: incoming.name } : {}),
+              ...(nextLogo
+                ? { logo: nextLogo, logo_url: nextLogo, logoUrl: nextLogo }
+                : {}),
+              ...(nextCover
+                ? {
+                    coverImage: nextCover,
+                    cover_image: nextCover,
+                    cover_image_url: nextCover,
+                    coverImageUrl: nextCover,
+                  }
+                : {}),
+            },
+          };
+        });
+      }
+
+      qc.setQueryData(queryKeys.myShopImageVersion, Date.now());
+      await qc.invalidateQueries({ queryKey: queryKeys.myShop });
+      await qc.refetchQueries({ queryKey: queryKeys.myShop, type: "active" });
+
+      qc.invalidateQueries({ queryKey: ["publicShopsDirectory"] });
+      qc.invalidateQueries({ queryKey: ["publicShopDetail"] });
+      qc.invalidateQueries({ queryKey: ["adminShops"] });
+      qc.invalidateQueries({ queryKey: ["adminShopDetail"] });
+      qc.invalidateQueries({ queryKey: ["adminSellers"] });
+      qc.invalidateQueries({ queryKey: ["adminSellerDetail"] });
+      qc.invalidateQueries({ queryKey: ["publicProducts"] });
+      qc.invalidateQueries({ queryKey: ["publicProduct"] });
+    },
   });
 }
-
 export function useUpdateMyShopStatus() {
   const qc = useQueryClient();
   return useMutation({
@@ -683,7 +745,11 @@ export function useAdminCustomerActions() {
         customerId: string;
         status: CustomerAccountStatus;
         reason?: string;
-      }) => adminService.updateCustomerStatus(customerId, status, reason),
+      }) =>
+        adminService.updateCustomerStatus(customerId, {
+          status,
+          reason,
+        }),
 
       onSuccess: (_res, vars) => invalidate(vars.customerId),
     }),
