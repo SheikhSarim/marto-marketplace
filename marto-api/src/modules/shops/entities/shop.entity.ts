@@ -8,6 +8,7 @@ import {
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  DeleteDateColumn,
   Index,
 } from 'typeorm';
 
@@ -22,6 +23,7 @@ import { DisabledBy } from 'src/common/enums/disable-by.enum';
 
 @Entity({ name: 'shops' })
 @Index('idx_shops_shop_category_id', ['shopCategory'])
+@Index('idx_shops_featured_status', ['is_featured', 'status'])
 export class Shop {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -43,6 +45,10 @@ export class Shop {
 
   @Column({ type: 'varchar', length: 150 })
   name!: string;
+
+  // Curated by Super Admin for public storefront placement.
+  @Column({ type: 'boolean', default: false })
+  is_featured!: boolean;
 
   @Column({ type: 'text', nullable: true })
   description?: string | null;
@@ -119,4 +125,7 @@ export class Shop {
 
   @UpdateDateColumn({ type: 'timestamptz' })
   updated_at!: Date;
+
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true })
+  deleted_at!: Date | null;
 }

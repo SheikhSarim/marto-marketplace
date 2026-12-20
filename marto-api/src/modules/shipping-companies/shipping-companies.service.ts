@@ -343,6 +343,36 @@ export class ShippingCompaniesService {
     };
   }
 
+  // PUBLIC ENABLED SHIPPING OPTIONS (SAFE FIELDS ONLY)
+  async getPublicEnabledCompanies() {
+    const companies = await this.dataSource
+      .getRepository(ShippingCompany)
+      .find({
+        where: { isEnabled: true },
+        order: { isDefault: 'DESC', companyName: 'ASC' },
+        select: [
+          'id',
+          'companyName',
+          'logoUrl',
+          'sameCityCharge',
+          'nationwideCharge',
+          'isDefault',
+        ],
+      });
+
+    return {
+      success: true,
+      data: companies.map((company) => ({
+        id: company.id,
+        companyName: company.companyName,
+        logoUrl: company.logoUrl,
+        sameCityCharge: company.sameCityCharge,
+        nationwideCharge: company.nationwideCharge,
+        isDefault: company.isDefault,
+      })),
+    };
+  }
+
   // PRIVATE HELPERS
   private async getCompanyOrFail(id: string) {
     const company = await this.dataSource
