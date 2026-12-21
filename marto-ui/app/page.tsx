@@ -19,6 +19,7 @@ import {
   usePublicProducts,
 } from "@/hooks/queries/useMarketplaceQueries";
 import { isApiNotAvailableError } from "@/lib/api/errors";
+import { VerifiedStorefrontsSection } from "@/components/storefront/VerifiedStorefrontsSection";
 
 export default function HomePage() {
   const {
@@ -164,7 +165,8 @@ export default function HomePage() {
           </div>
         )}
       </section>
-
+      {/* 4. Verified Merchant Storefronts */}
+      <VerifiedStorefrontsSection />
       {/* 4. Merchant Onboarding Feature */}
       <section className="marto-container pb-14 pt-4">
         <div className="rounded-3xl border border-border-slate bg-surface-midnight text-on-primary overflow-hidden shadow-[var(--shadow-level-2)] grid grid-cols-1 lg:grid-cols-12 items-center">

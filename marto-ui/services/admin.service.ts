@@ -31,6 +31,16 @@ function normalizeAdminShopRecord(raw: unknown): AdminShopRecord {
   const nestedData = asRecord(outer.data);
   const rec = asRecord(outer.shop || nestedData.shop || outer.data || outer);
   const { logoUrl, coverImageUrl } = extractShopImages(rec);
+  const rawShopCat =
+    (rec.shopCategory && typeof rec.shopCategory === 'object'
+      ? asRecord(rec.shopCategory)
+      : null) ||
+    (rec.shop_category && typeof rec.shop_category === 'object'
+      ? asRecord(rec.shop_category)
+      : null);
+  const rawCount = rec.productCount ?? rec.product_count ?? rec.products_count;
+  const parsedCount =
+    rawCount !== undefined && rawCount !== null && rawCount !== '' ? Number(rawCount) : NaN;
 
   return {
     ...(rec as unknown as AdminShopRecord),
@@ -42,6 +52,23 @@ function normalizeAdminShopRecord(raw: unknown): AdminShopRecord {
     cover_image: coverImageUrl,
     cover_image_url: coverImageUrl ?? null,
     coverImageUrl: coverImageUrl ?? null,
+    is_featured:
+      typeof rec.is_featured === 'boolean'
+        ? rec.is_featured
+        : typeof rec.isFeatured === 'boolean'
+        ? rec.isFeatured
+        : false,
+    productCount:
+      Number.isFinite(parsedCount) && parsedCount >= 0 ? Math.floor(parsedCount) : undefined,
+    ...(rawShopCat
+      ? {
+          shopCategory: {
+            id: String(rawShopCat.id || ''),
+            name: typeof rawShopCat.name === 'string' ? rawShopCat.name : '',
+            ...(typeof rawShopCat.slug === 'string' ? { slug: rawShopCat.slug } : {}),
+          },
+        }
+      : {}),
     status: (typeof rec.status === 'string' ? rec.status : 'ACTIVE') as ShopStatus,
     created_at:
       typeof rec.created_at === 'string'
@@ -599,6 +626,20 @@ export const adminService = {
     const res = await apiClient.patch<ApiResponse<AdminShopRecord>>(
       `/admin/shops/${encodeURIComponent(shopId)}/status`,
       { status }
+    );
+    return {
+      ...res,
+      data: res?.data ? normalizeAdminShopRecord(res.data) : res?.data,
+    };
+  },
+
+  async updateStorefrontFeatured(
+    shopId: string,
+    is_featured: boolean
+  ): Promise<ApiResponse<AdminShopRecord>> {
+    const res = await apiClient.patch<ApiResponse<AdminShopRecord>>(
+      `/admin/storefronts/${encodeURIComponent(shopId)}/featured`,
+      { is_featured }
     );
     return {
       ...res,

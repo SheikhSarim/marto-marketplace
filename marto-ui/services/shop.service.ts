@@ -5,9 +5,12 @@ import { extractShopImages } from "@/lib/utils";
 import {
   Shop,
   ApiResponse,
+  PaginationMeta,
   ShopStatus,
   UpdateShopDto,
   ShopOpeningHours,
+  ShopCategorySummary,
+  PublicShopsQueryParams,
 } from "@/types";
 
 function unwrapRecord(raw: unknown): Record<string, unknown> {
@@ -18,10 +21,76 @@ function unwrapRecord(raw: unknown): Record<string, unknown> {
   return shop && typeof shop === "object" ? shop : {};
 }
 
+function extractShopCategory(
+  s: Record<string, unknown>,
+): ShopCategorySummary | null {
+  const rawCat =
+    (s.shopCategory && typeof s.shopCategory === "object"
+      ? (s.shopCategory as Record<string, unknown>)
+      : null) ||
+    (s.shop_category && typeof s.shop_category === "object"
+      ? (s.shop_category as Record<string, unknown>)
+      : null) ||
+    (s.category && typeof s.category === "object"
+      ? (s.category as Record<string, unknown>)
+      : null);
+
+  if (!rawCat) return null;
+  const name = typeof rawCat.name === "string" ? rawCat.name.trim() : "";
+  const id = typeof rawCat.id === "string" ? rawCat.id : "";
+  if (!name && !id) return null;
+  return {
+    id,
+    name,
+    ...(typeof rawCat.slug === "string" ? { slug: rawCat.slug } : {}),
+  };
+}
+
+function extractProductCount(s: Record<string, unknown>): number | undefined {
+  const raw = s.productCount ?? s.product_count ?? s.products_count;
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  const num = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(num) || num < 0) return undefined;
+  return Math.floor(num);
+}
+
+function extractPaginationMeta(raw: unknown): PaginationMeta | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const nested =
+    r.data && typeof r.data === "object"
+      ? (r.data as Record<string, unknown>)
+      : {};
+  const rawMeta =
+    (r.meta && typeof r.meta === "object"
+      ? (r.meta as Record<string, unknown>)
+      : null) ||
+    (nested.meta && typeof nested.meta === "object"
+      ? (nested.meta as Record<string, unknown>)
+      : null);
+
+  if (!rawMeta) return undefined;
+
+  return {
+    total: typeof rawMeta.total === "number" ? rawMeta.total : undefined,
+    page: typeof rawMeta.page === "number" ? rawMeta.page : undefined,
+    limit: typeof rawMeta.limit === "number" ? rawMeta.limit : undefined,
+    totalPages:
+      typeof rawMeta.totalPages === "number" ? rawMeta.totalPages : undefined,
+    hasNextPage:
+      typeof rawMeta.hasNextPage === "boolean"
+        ? rawMeta.hasNextPage
+        : undefined,
+    hasPreviousPage:
+      typeof rawMeta.hasPreviousPage === "boolean"
+        ? rawMeta.hasPreviousPage
+        : undefined,
+  };
+}
+
 export function normalizeBackendShop(raw: unknown): Shop {
   const s = unwrapRecord(raw);
-  const shopCat =
-    (s.shop_category as Record<string, unknown> | undefined) ?? undefined;
+  const shopCategory = extractShopCategory(s);
   const sellerObj =
     (s.seller as Record<string, unknown> | undefined) ?? undefined;
 
@@ -32,6 +101,13 @@ export function normalizeBackendShop(raw: unknown): Shop {
 
   const name = typeof s.name === "string" ? s.name : "";
   const { logoUrl, coverImageUrl } = extractShopImages(s);
+  const isFeatured =
+    typeof s.is_featured === "boolean"
+      ? s.is_featured
+      : typeof s.isFeatured === "boolean"
+        ? s.isFeatured
+        : undefined;
+  const productCount = extractProductCount(s);
 
   return {
     id: String(s.id || ""),
@@ -45,29 +121,33 @@ export function normalizeBackendShop(raw: unknown): Shop {
     logo: logoUrl,
     logo_url: logoUrl ?? null,
     logoUrl: logoUrl ?? null,
-    // coverImage: coverImageUrl,
+    coverImage: coverImageUrl,
     cover_image: coverImageUrl,
     cover_image_url: coverImageUrl ?? null,
     coverImageUrl: coverImageUrl ?? null,
+    shopCategory,
     category:
       (typeof s.custom_category_name === "string" && s.custom_category_name) ||
-      (typeof shopCat?.name === "string" && shopCat.name) ||
+      shopCategory?.name ||
       (typeof s.category_name === "string" && s.category_name) ||
       (typeof s.category === "string" && s.category) ||
       "Uncategorized",
     category_name:
-      (typeof shopCat?.name === "string" && shopCat.name) ||
+      shopCategory?.name ||
       (typeof s.category_name === "string" && s.category_name) ||
       (typeof s.category === "string" && s.category) ||
       undefined,
     shop_category_id:
       (typeof s.shop_category_id === "string" && s.shop_category_id) ||
-      (typeof shopCat?.id === "string" && shopCat.id) ||
+      (typeof s.shopCategoryId === "string" && s.shopCategoryId) ||
+      shopCategory?.id ||
       undefined,
     custom_category_name:
       typeof s.custom_category_name === "string"
         ? s.custom_category_name
         : undefined,
+    is_featured: isFeatured,
+    productCount,
     address: typeof s.address === "string" ? s.address : "",
     city: typeof s.city === "string" ? s.city : "",
     contactEmail:
@@ -129,7 +209,9 @@ export function normalizeBackendShop(raw: unknown): Shop {
 }
 
 export const shopService = {
-  async getPublicShops(): Promise<ApiResponse<Shop[]>> {
+  async getPublicShops(
+    params?: PublicShopsQueryParams,
+  ): Promise<ApiResponse<Shop[]>> {
     if (!ENDPOINTS.PUBLIC_SHOPS.available) {
       throw new ApiNotAvailableError(
         "PUBLIC_SHOPS",
@@ -138,17 +220,39 @@ export const shopService = {
         "Public shop directory listing is not yet exposed by the backend API.",
       );
     }
+
+    const qp = new URLSearchParams();
+    if (params?.page !== undefined) qp.set("page", String(params.page));
+    if (params?.limit !== undefined) qp.set("limit", String(params.limit));
+    if (params?.search?.trim()) qp.set("search", params.search.trim());
+    if (params?.shopCategoryId?.trim()) {
+      qp.set("shopCategoryId", params.shopCategoryId.trim());
+    }
+    if (params?.featured !== undefined)
+      qp.set("featured", String(params.featured));
+    if (params?.sortBy) qp.set("sortBy", params.sortBy);
+    if (params?.sortOrder) qp.set("sortOrder", params.sortOrder);
+
+    const qs = qp.toString();
     const res = await apiClient.get<ApiResponse<unknown[]>>(
-      ENDPOINTS.PUBLIC_SHOPS.path,
+      `${ENDPOINTS.PUBLIC_SHOPS.path}${qs ? `?${qs}` : ""}`,
       {
         skipAuth: true,
         skipRefreshRetry: true,
       },
     );
-    const list = Array.isArray(res?.data) ? res.data : [];
+    const list = Array.isArray(res?.data)
+      ? res.data
+      : Array.isArray(res)
+        ? res
+        : [];
+    const meta = extractPaginationMeta(res);
     return {
-      ...res,
+      ...(res && typeof res === "object"
+        ? res
+        : { success: true, statusCode: 200, message: "" }),
       data: list.map(normalizeBackendShop),
+      ...(meta ? { meta } : {}),
     };
   },
 
@@ -166,43 +270,27 @@ export const shopService = {
       { skipAuth: true, skipRefreshRetry: true },
     );
     return {
-      ...res,
-      data: normalizeBackendShop(res.data),
+      ...(res && typeof res === "object"
+        ? res
+        : { success: true, statusCode: 200, message: "" }),
+      data: normalizeBackendShop(res),
     };
   },
 
-  // async getMyShop(): Promise<ApiResponse<Shop>> {
-  //   if (!ENDPOINTS.SELLER_MY_SHOP.available) {
-  //     throw new ApiNotAvailableError(
-  //       "SELLER_MY_SHOP",
-  //       "GET",
-  //       ENDPOINTS.SELLER_MY_SHOP.path,
-  //     );
-  //   }
-  //   const response = await apiClient.get<ApiResponse<unknown>>(
-  //     ENDPOINTS.SELLER_MY_SHOP.path,
-  //   );
-  //   return {
-  //     ...response,
-  //     data: normalizeBackendShop(response),
-  //   };
-  // },
   async getMyShop(): Promise<ApiResponse<Shop>> {
+    if (!ENDPOINTS.SELLER_MY_SHOP.available) {
+      throw new ApiNotAvailableError(
+        "SELLER_MY_SHOP",
+        "GET",
+        ENDPOINTS.SELLER_MY_SHOP.path,
+      );
+    }
     const response = await apiClient.get<ApiResponse<unknown>>(
       ENDPOINTS.SELLER_MY_SHOP.path,
     );
-
-    console.log("RAW BACKEND RESPONSE:", response);
-    console.log("RAW COVER URL:", (response.data as any)?.cover_image_url);
-
-    const normalized = normalizeBackendShop(response);
-
-    console.log("NORMALIZED SHOP:", normalized);
-    console.log("NORMALIZED COVER:", normalized.cover_image);
-
     return {
       ...response,
-      data: normalized,
+      data: normalizeBackendShop(response),
     };
   },
 

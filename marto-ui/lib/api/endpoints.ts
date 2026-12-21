@@ -486,6 +486,12 @@ export const ENDPOINTS = {
     available: true,
     description: "Update shop status (ACTIVE, INACTIVE, SUSPENDED, DISABLED)",
   },
+  ADMIN_STOREFRONT_FEATURED: {
+    method: "PATCH",
+    path: "/admin/storefronts/:shopId/featured",
+    available: true,
+    description: "Feature or unfeature a public storefront",
+  },
   // Admin Products
   ADMIN_PRODUCTS: {
     method: "GET",
@@ -682,18 +688,20 @@ export const ENDPOINTS = {
   // =========================================================================
   // NOT YET IN OPENAPI SPECIFICATION (available: false -> <FeatureUnavailable />)
   // =========================================================================
+  // Public Shops & Storefronts
   PUBLIC_SHOPS: {
     method: "GET",
     path: "/shops",
-    available: false,
-    description: "Public verified marketplace shop directory",
+    available: true,
+    description: "Public verified marketplace storefront directory",
   },
   PUBLIC_SHOP_DETAIL: {
     method: "GET",
-    path: "/shops/:idOrSlug",
-    available: false,
-    description: "Public shop storefront profile & delivery rules",
+    path: "/shops/:shopId",
+    available: true,
+    description: "Public storefront details and metadata",
   },
+
   ORDERS_CHECKOUT: {
     method: "POST",
     path: "/orders",

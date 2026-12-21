@@ -45,8 +45,10 @@ import {
   ShippingCompanyQueryParams,
   CreateShippingCompanyDto,
   UpdateShippingCompanyDto,
+  PublicShopsQueryParams,
 } from "@/types";
 import { shippingCompanyService } from "@/services/shippingCompany.service";
+import { ApiError } from "@/lib/api-client";
 
 export const queryKeys = {
   publicProducts: (filters?: ProductFilterParams) =>
@@ -57,6 +59,9 @@ export const queryKeys = {
   publicCategories: ["publicCategories"] as const,
   publicCategoryDetail: (id: string) => ["publicCategoryDetail", id] as const,
   publicCategoryTree: ["publicCategoryTree"] as const,
+  publicShops: (params?: PublicShopsQueryParams) =>
+    ["publicShopsDirectory", params ?? null] as const,
+  publicShopDetail: (shopId: string) => ["publicShopDetail", shopId] as const,
   publicShopCollections: (shopId: string) =>
     ["publicShopCollections", shopId] as const,
   activeShopCategories: ["activeShopCategories"] as const,
@@ -353,14 +358,60 @@ export function usePublicCategoryTree() {
   });
 }
 
-export function usePublicShopCollections(shopId: string) {
+export function usePublicShops(
+  params?: PublicShopsQueryParams,
+  enabled = true,
+) {
   return useQuery({
-    queryKey: queryKeys.publicShopCollections(shopId),
-    queryFn: () => categoryService.getPublicShopCollections(shopId),
-    enabled: Boolean(shopId),
+    queryKey: queryKeys.publicShops(params),
+    queryFn: () => shopService.getPublicShops(params),
+    enabled,
+    placeholderData: (prev) => prev,
+    retry: (failureCount, err) => {
+      if (
+        err instanceof ApiError &&
+        (err.statusCode === 400 || err.statusCode === 404)
+      ) {
+        return false;
+      }
+      return failureCount < 2;
+    },
   });
 }
 
+export function usePublicShopDetail(shopId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.publicShopDetail(shopId),
+    queryFn: () => shopService.getPublicShopById(shopId),
+    enabled: Boolean(shopId) && enabled,
+    retry: (failureCount, err) => {
+      if (
+        err instanceof ApiError &&
+        (err.statusCode === 400 || err.statusCode === 404)
+      ) {
+        return false;
+      }
+      return failureCount < 2;
+    },
+  });
+}
+
+export function usePublicShopCollections(shopId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.publicShopCollections(shopId),
+    queryFn: () => categoryService.getPublicShopCollections(shopId),
+    enabled: Boolean(shopId) && enabled,
+    retry: (failureCount, err) => {
+      if (
+        err instanceof ApiError &&
+        (err.statusCode === 400 || err.statusCode === 404)
+      ) {
+        return false;
+      }
+      return failureCount < 2;
+    },
+  });
+}
 export function useActiveShopCategories() {
   return useQuery({
     queryKey: queryKeys.activeShopCategories,
@@ -687,6 +738,16 @@ export function useAdminSellerActions() {
         shopId: string;
         status: ShopStatus;
       }) => adminService.updateAdminShopStatus(shopId, status),
+      onSuccess: invalidate,
+    }),
+    updateStorefrontFeatured: useMutation({
+      mutationFn: ({
+        shopId,
+        is_featured,
+      }: {
+        shopId: string;
+        is_featured: boolean;
+      }) => adminService.updateStorefrontFeatured(shopId, is_featured),
       onSuccess: invalidate,
     }),
   };

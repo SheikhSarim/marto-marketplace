@@ -137,6 +137,32 @@ export type ShopOpeningHours = Record<
   OpeningHourDay
 >;
 
+export interface ShopCategorySummary {
+  id: string;
+  name: string;
+  slug?: string;
+}
+
+export type PublicShopSortBy =
+  | "shop.name"
+  | "shop.city"
+  | "shop.created_at"
+  | "shop.is_featured";
+
+export interface PublicShopsQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  shopCategoryId?: string;
+  featured?: boolean;
+  sortBy?: PublicShopSortBy;
+  sortOrder?: "ASC" | "DESC";
+}
+
+export interface UpdateStorefrontFeaturedDto {
+  is_featured: boolean;
+}
+
 export interface Shop {
   id: string;
   sellerId: string;
@@ -146,13 +172,17 @@ export interface Shop {
   logo?: string;
   logo_url?: string | null;
   logoUrl?: string | null;
+  coverImage?: string;
   cover_image?: string;
   cover_image_url?: string | null;
   coverImageUrl?: string | null;
   category: string;
   category_name?: string;
   shop_category_id?: string;
+  shopCategory?: ShopCategorySummary | null;
   custom_category_name?: string;
+  is_featured?: boolean;
+  productCount?: number;
   address: string;
   city: string;
   contactEmail: string;
@@ -728,14 +758,12 @@ export interface AdminShopRecord {
   cover_image_url?: string | null;
   coverImageUrl?: string | null;
   category_name?: string | null;
-  category?: string | { id?: string; name?: string; slug?: string } | null;
+  category?: string | ShopCategorySummary | null;
+  shopCategory?: ShopCategorySummary | null;
   custom_category_name?: string | null;
   shop_category_id?: string | null;
-  shopCategory?: {
-    id?: string;
-    name?: string;
-    slug?: string;
-  } | null;
+  is_featured?: boolean;
+  productCount?: number;
   address?: string;
   city?: string;
   contact_phone?: string;
