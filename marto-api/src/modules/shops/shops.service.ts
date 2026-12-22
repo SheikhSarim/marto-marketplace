@@ -51,22 +51,39 @@ export class ShopsService {
       .innerJoin('shop.seller', 'seller')
       .innerJoinAndSelect('shop.shopCategory', 'shopCategory')
       .where('shop.status = :shopStatus', { shopStatus: ShopStatus.ACTIVE })
-      .andWhere('seller.status = :sellerStatus', { sellerStatus: SellerStatus.APPROVED })
+      .andWhere('seller.status = :sellerStatus', {
+        sellerStatus: SellerStatus.APPROVED,
+      })
       .andWhere('seller.approved = :approved', { approved: true })
-      .andWhere('shopCategory.status = :categoryStatus', { categoryStatus: ShopCategoryStatus.ACTIVE });
+      .andWhere('shopCategory.status = :categoryStatus', {
+        categoryStatus: ShopCategoryStatus.ACTIVE,
+      });
 
     if (query.shopCategoryId) {
-      queryBuilder.andWhere('shopCategory.id = :shopCategoryId', { shopCategoryId: query.shopCategoryId });
+      queryBuilder.andWhere('shopCategory.id = :shopCategoryId', {
+        shopCategoryId: query.shopCategoryId,
+      });
     }
 
     if (query.featured !== undefined) {
-      queryBuilder.andWhere('shop.is_featured = :featured', { featured: query.featured });
+      queryBuilder.andWhere('shop.is_featured = :featured', {
+        featured: query.featured,
+      });
     }
 
-
     const result = await this.paginationProvider.paginate(queryBuilder, query, {
-      searchFields: ['shop.name', 'shop.city', 'shopCategory.name', 'shop.custom_category_name'],
-      allowedSortFields: ['shop.name', 'shop.city', 'shop.created_at', 'shop.is_featured'],
+      searchFields: [
+        'shop.name',
+        'shop.city',
+        'shopCategory.name',
+        'shop.custom_category_name',
+      ],
+      allowedSortFields: [
+        'shop.name',
+        'shop.city',
+        'shop.created_at',
+        'shop.is_featured',
+      ],
       defaultSortField: 'shop.is_featured',
       defaultSortOrder: 'DESC',
       secondarySortField: 'shop.created_at',
@@ -77,17 +94,26 @@ export class ShopsService {
     const productCounts = new Map<string, number>();
 
     if (shopIds.length) {
-      const countRows = await this.shopRepository.manager.getRepository(Product)
+      const countRows = await this.shopRepository.manager
+        .getRepository(Product)
         .createQueryBuilder('product')
         .innerJoin('product.primaryCategory', 'primaryCategory')
-        .innerJoin('product.seller', 'productSeller', 'productSeller.status = :countSellerStatus AND productSeller.approved = true', { countSellerStatus: SellerStatus.APPROVED })
+        .innerJoin(
+          'product.seller',
+          'productSeller',
+          'productSeller.status = :countSellerStatus AND productSeller.approved = true',
+          { countSellerStatus: SellerStatus.APPROVED },
+        )
         .select('product.shop_id', 'shopId')
         .addSelect('COUNT(product.id)', 'count')
         .where('product.shop_id IN (:...shopIds)', { shopIds })
         .andWhere('product.status = :activeStatus', { activeStatus: 'ACTIVE' })
         .andWhere('product.stock_quantity > 0')
-        .andWhere('primaryCategory.scope = :platformScope', { platformScope: 'PLATFORM' })
-        .andWhere(`NOT EXISTS (
+        .andWhere('primaryCategory.scope = :platformScope', {
+          platformScope: 'PLATFORM',
+        })
+        .andWhere(
+          `NOT EXISTS (
           WITH RECURSIVE category_ancestors AS (
             SELECT id, parent_id, status FROM categories WHERE id = product.primary_category_id
             UNION ALL
@@ -96,12 +122,14 @@ export class ShopsService {
             INNER JOIN category_ancestors child_category ON child_category.parent_id = parent_category.id
           )
           SELECT 1 FROM category_ancestors WHERE status != 'ACTIVE'
-        )`)
+        )`,
+        )
         .andWhere('product.deleted_at IS NULL')
         .groupBy('product.shop_id')
         .getRawMany<{ shopId: string; count: string }>();
 
-      for (const row of countRows) productCounts.set(row.shopId, Number(row.count));
+      for (const row of countRows)
+        productCounts.set(row.shopId, Number(row.count));
     }
 
     const data = result.data.map((shop) => ({
@@ -112,7 +140,9 @@ export class ShopsService {
       logo_url: shop.logo_url ?? null,
       cover_image_url: shop.cover_image_url ?? null,
       is_featured: shop.is_featured,
-      shopCategory: shop.shopCategory ? { id: shop.shopCategory.id, name: shop.shopCategory.name } : null,
+      shopCategory: shop.shopCategory
+        ? { id: shop.shopCategory.id, name: shop.shopCategory.name }
+        : null,
       custom_category_name: shop.custom_category_name,
       productCount: productCounts.get(shop.id) ?? 0,
     }));
@@ -133,31 +163,52 @@ export class ShopsService {
     });
 
     if (!shop) {
-      throw new NotFoundException('Storefront not found or not publicly active.');
+      throw new NotFoundException(
+        'Storefront not found or not publicly active.',
+      );
     }
 
-    const productCount = await this.shopRepository.manager.getRepository(Product)
+    const products = await this.shopRepository.manager
+      .getRepository(Product)
       .createQueryBuilder('product')
-      .innerJoin('product.primaryCategory', 'category')
-      .innerJoin('product.seller', 'productSeller', 'productSeller.status = :countSellerStatus AND productSeller.approved = true', { countSellerStatus: SellerStatus.APPROVED })
+      .leftJoinAndSelect('product.images', 'images')
+      .leftJoinAndSelect('product.primaryCategory', 'category')
+      .innerJoin(
+        'product.seller',
+        'productSeller',
+        'productSeller.status = :sellerStatus AND productSeller.approved = true',
+        { sellerStatus: SellerStatus.APPROVED },
+      )
       .where('product.shop_id = :shopId', { shopId })
       .andWhere('product.status = :status', { status: 'ACTIVE' })
       .andWhere('product.stock_quantity > 0')
       .andWhere('category.scope = :scope', { scope: 'PLATFORM' })
-      .andWhere(`NOT EXISTS (
-        WITH RECURSIVE category_ancestors AS (
-          SELECT id, parent_id, status FROM categories WHERE id = product.primary_category_id
-          UNION ALL
-          SELECT parent_category.id, parent_category.parent_id, parent_category.status
-          FROM categories parent_category
-          INNER JOIN category_ancestors child_category ON child_category.parent_id = parent_category.id
-        )
-        SELECT 1 FROM category_ancestors WHERE status != 'ACTIVE'
-      )`)
-      .andWhere('product.deleted_at IS NULL')
-      .getCount();
+      .andWhere(
+        `NOT EXISTS (
+    WITH RECURSIVE category_ancestors AS (
+      SELECT id, parent_id, status
+      FROM categories
+      WHERE id = product.primary_category_id
 
-    const shippingResult = await this.shippingCompaniesService.getPublicEnabledCompanies();
+      UNION ALL
+
+      SELECT parent_category.id, parent_category.parent_id, parent_category.status
+      FROM categories parent_category
+      INNER JOIN category_ancestors child_category
+        ON child_category.parent_id = parent_category.id
+    )
+    SELECT 1 FROM category_ancestors
+    WHERE status != 'ACTIVE'
+  )`,
+      )
+      .andWhere('product.deleted_at IS NULL')
+      .orderBy('product.created_at', 'DESC')
+      .getMany();
+
+    const productCount = products.length;
+
+    const shippingResult =
+      await this.shippingCompaniesService.getPublicEnabledCompanies();
 
     return {
       success: true,
@@ -174,10 +225,13 @@ export class ShopsService {
         logo_url: shop.logo_url ?? null,
         cover_image_url: shop.cover_image_url ?? null,
         status: shop.status,
-        shopCategory: shop.shopCategory ? { id: shop.shopCategory.id, name: shop.shopCategory.name } : null,
+        shopCategory: shop.shopCategory
+          ? { id: shop.shopCategory.id, name: shop.shopCategory.name }
+          : null,
         custom_category_name: shop.custom_category_name ?? null,
         is_featured: shop.is_featured,
         productCount,
+        products,
         shipping_options: shippingResult.data,
       },
     };
@@ -194,7 +248,11 @@ export class ShopsService {
     return {
       success: true,
       message: `Storefront ${isFeatured ? 'featured' : 'unfeatured'} successfully.`,
-      data: { id: updated.id, name: updated.name, is_featured: updated.is_featured },
+      data: {
+        id: updated.id,
+        name: updated.name,
+        is_featured: updated.is_featured,
+      },
     };
   }
 
