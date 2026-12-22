@@ -1,6 +1,5 @@
 import { apiClient } from "@/lib/api-client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
-import { ApiNotAvailableError } from "@/lib/api/errors";
 import { extractShopImages } from "@/lib/utils";
 import {
   Product,
@@ -8,14 +7,14 @@ import {
   ProductTag,
   ProductTagStatus,
   ApiResponse,
+  PaginationMeta,
   ProductStatus,
   DiscountType,
   ProductAvailability,
   CreateProductDto,
   UpdateProductDto,
-  AdminModerationProductStatus,
   AdminProductQueryParams,
-  PaginationMeta,
+  AdminModerationProductStatus,
 } from "@/types";
 
 export interface ProductFilterParams {
@@ -24,7 +23,6 @@ export interface ProductFilterParams {
   primary_category_id?: string;
   shop_category_id?: string;
   tagIds?: string[];
-  shopId?: string;
   minPrice?: number;
   maxPrice?: number;
   inStockOnly?: boolean;
@@ -105,12 +103,14 @@ function normalizeProductImages(rawImages: unknown): {
     })
     .filter((i) => Boolean(i.url));
 
-  const sorted = [...normalized].sort(
-    (a, b) => Number(b.is_primary) - Number(a.is_primary),
-  );
+  const sorted = [...normalized].sort((a, b) => {
+    const primaryDiff = Number(b.is_primary) - Number(a.is_primary);
+    if (primaryDiff !== 0) return primaryDiff;
+    return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+  });
   return {
     urls: sorted.map((i) => i.url),
-    productImages: normalized,
+    productImages: sorted,
   };
 }
 
@@ -218,13 +218,19 @@ export function normalizeBackendProduct(raw: unknown): Product {
 
   const rawShopCats = Array.isArray(p.shop_categories)
     ? p.shop_categories
-    : p.shop_category && typeof p.shop_category === "object"
-      ? [p.shop_category]
-      : [];
+    : Array.isArray(p.shopCategories)
+      ? p.shopCategories
+      : p.shop_category && typeof p.shop_category === "object"
+        ? [p.shop_category]
+        : p.shopCategory && typeof p.shopCategory === "object"
+          ? [p.shopCategory]
+          : [];
 
   const shopCatIds: string[] = Array.isArray(p.shop_category_ids)
     ? p.shop_category_ids.map(String)
-    : rawShopCats.map((c) => String(asRecord(c).id || "")).filter(Boolean);
+    : Array.isArray(p.shopCategoryIds)
+      ? p.shopCategoryIds.map(String)
+      : rawShopCats.map((c) => String(asRecord(c).id || "")).filter(Boolean);
 
   const { urls, productImages } = normalizeProductImages(
     p.images || p.product_images,
@@ -281,8 +287,10 @@ export function normalizeBackendProduct(raw: unknown): Product {
     typeof p.disabled_by === "string" && p.disabled_by.trim()
       ? p.disabled_by.trim()
       : null;
+
   const { logoUrl: shopLogo, coverImageUrl: shopCoverImage } =
     extractShopImages(shopObj);
+
   return {
     id: String(p.id || ""),
     sellerId: String(
@@ -347,6 +355,9 @@ export function normalizeBackendProduct(raw: unknown): Product {
     status: (typeof p.status === "string"
       ? p.status
       : "ACTIVE") as ProductStatus,
+    removed_by: removedBy,
+    removed_at: removedAt,
+    disabled_by: disabledBy,
     availability: derivedAvailability,
     rating:
       typeof p.rating_avg === "number"
@@ -374,6 +385,7 @@ export function normalizeBackendProduct(raw: unknown): Product {
           : new Date().toISOString(),
   };
 }
+
 function extractItems(response: unknown): unknown[] {
   if (Array.isArray(response)) return response;
   const r = asRecord(response);
@@ -437,7 +449,6 @@ export const productService = {
     if (filters.maxPrice !== undefined)
       qp.set("max_price", String(filters.maxPrice));
     if (filters.search?.trim()) qp.set("search", filters.search.trim());
-    if (filters.shopId) qp.set("shop_id", filters.shopId);
     if (filters.page) qp.set("page", String(filters.page));
     if (filters.limit) qp.set("limit", String(filters.limit));
     if (filters.sortBy) qp.set("sortBy", filters.sortBy);
@@ -639,15 +650,6 @@ export const productService = {
     );
     return this.getSellerShopProductById(shopId, productId);
   },
-
-  // async getAdminProducts(): Promise<ApiResponse<Product[]>> {
-  //   throw new ApiNotAvailableError(
-  //     "ADMIN_PRODUCTS",
-  //     ENDPOINTS.ADMIN_PRODUCTS.method,
-  //     ENDPOINTS.ADMIN_PRODUCTS.path,
-  //     "Super Admin global product moderation endpoint is not yet exposed by the backend.",
-  //   );
-  // },
 
   async getAdminProducts(
     params: AdminProductQueryParams = {},

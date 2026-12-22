@@ -1,9 +1,12 @@
 import { apiClient } from "@/lib/api-client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
 import { ApiNotAvailableError } from "@/lib/api/errors";
-import { extractShopImages } from "@/lib/utils";
+import { extractShopImages, resolveAssetUrl } from "@/lib/utils";
+import { normalizeBackendProduct } from "@/services/product.service";
 import {
   Shop,
+  Product,
+  ShopShippingOption,
   ApiResponse,
   PaginationMeta,
   ShopStatus,
@@ -88,7 +91,73 @@ function extractPaginationMeta(raw: unknown): PaginationMeta | undefined {
   };
 }
 
+function extractShippingOptions(
+  s: Record<string, unknown>,
+  outerData?: Record<string, unknown>,
+): ShopShippingOption[] | undefined {
+  const rawList = Array.isArray(s.shipping_options)
+    ? s.shipping_options
+    : Array.isArray(s.shippingOptions)
+      ? s.shippingOptions
+      : Array.isArray(outerData?.shipping_options)
+        ? outerData.shipping_options
+        : Array.isArray(outerData?.shippingOptions)
+          ? outerData.shippingOptions
+          : undefined;
+
+  if (!rawList) return undefined;
+
+  return rawList
+    .map((entry, idx): ShopShippingOption | null => {
+      if (!entry || typeof entry !== "object") return null;
+      const item = entry as Record<string, unknown>;
+      const companyName =
+        (typeof item.companyName === "string" && item.companyName.trim()) ||
+        (typeof item.company_name === "string" && item.company_name.trim()) ||
+        (typeof item.name === "string" && item.name.trim()) ||
+        "";
+      if (!companyName) return null;
+
+      const rawLogo =
+        typeof item.logoUrl === "string"
+          ? item.logoUrl
+          : typeof item.logo_url === "string"
+            ? item.logo_url
+            : null;
+      const sameCityRaw = item.sameCityCharge ?? item.same_city_charge;
+      const nationwideRaw = item.nationwideCharge ?? item.nationwide_charge;
+
+      return {
+        id: String(item.id || `shipping-${idx}`),
+        companyName,
+        logoUrl: resolveAssetUrl(rawLogo) ?? null,
+        sameCityCharge:
+          typeof sameCityRaw === "number" || typeof sameCityRaw === "string"
+            ? sameCityRaw
+            : null,
+        nationwideCharge:
+          typeof nationwideRaw === "number" || typeof nationwideRaw === "string"
+            ? nationwideRaw
+            : null,
+        isDefault: Boolean(item.isDefault ?? item.is_default ?? false),
+        isEnabled:
+          typeof item.isEnabled === "boolean"
+            ? item.isEnabled
+            : typeof item.is_enabled === "boolean"
+              ? item.is_enabled
+              : true,
+      };
+    })
+    .filter((entry): entry is ShopShippingOption => entry !== null);
+}
+
 export function normalizeBackendShop(raw: unknown): Shop {
+  const outer =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const outerData =
+    outer.data && typeof outer.data === "object"
+      ? (outer.data as Record<string, unknown>)
+      : undefined;
   const s = unwrapRecord(raw);
   const shopCategory = extractShopCategory(s);
   const sellerObj =
@@ -99,7 +168,16 @@ export function normalizeBackendShop(raw: unknown): Shop {
       ? (s.opening_hours as ShopOpeningHours)
       : null;
 
+  const id = String(s.id || "");
   const name = typeof s.name === "string" ? s.name : "";
+  const slug =
+    typeof s.slug === "string" && s.slug
+      ? s.slug
+      : name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const city = typeof s.city === "string" ? s.city : "";
+  const status = (
+    typeof s.status === "string" ? s.status : "ACTIVE"
+  ) as ShopStatus;
   const { logoUrl, coverImageUrl } = extractShopImages(s);
   const isFeatured =
     typeof s.is_featured === "boolean"
@@ -107,16 +185,38 @@ export function normalizeBackendShop(raw: unknown): Shop {
       : typeof s.isFeatured === "boolean"
         ? s.isFeatured
         : undefined;
-  const productCount = extractProductCount(s);
+  const productCount =
+    extractProductCount(s) ?? extractProductCount(outerData ?? {});
+
+  const rawProducts = Array.isArray(s.products)
+    ? s.products
+    : Array.isArray(outerData?.products)
+      ? outerData.products
+      : undefined;
+
+  const products: Product[] | undefined = rawProducts
+    ? rawProducts.map((entry) => {
+        const prod = normalizeBackendProduct(entry);
+        return {
+          ...prod,
+          shopId: prod.shopId || id,
+          shopName: prod.shopName || name,
+          shopCity: prod.shopCity || city,
+          shopSlug: prod.shopSlug || slug,
+          shopStatus: prod.shopStatus || status,
+          shopLogo: prod.shopLogo ?? logoUrl ?? undefined,
+          shopCoverImage: prod.shopCoverImage ?? coverImageUrl ?? undefined,
+        };
+      })
+    : undefined;
+
+  const shippingOptions = extractShippingOptions(s, outerData);
 
   return {
-    id: String(s.id || ""),
+    id,
     sellerId: String(s.seller_id || s.sellerId || sellerObj?.id || ""),
     name,
-    slug:
-      typeof s.slug === "string" && s.slug
-        ? s.slug
-        : name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    slug,
     description: typeof s.description === "string" ? s.description : "",
     logo: logoUrl,
     logo_url: logoUrl ?? null,
@@ -148,8 +248,12 @@ export function normalizeBackendShop(raw: unknown): Shop {
         : undefined,
     is_featured: isFeatured,
     productCount,
+    ...(products !== undefined ? { products } : {}),
+    ...(shippingOptions !== undefined
+      ? { shipping_options: shippingOptions }
+      : {}),
     address: typeof s.address === "string" ? s.address : "",
-    city: typeof s.city === "string" ? s.city : "",
+    city,
     contactEmail:
       (typeof s.contact_email === "string" && s.contact_email) ||
       (typeof s.contactEmail === "string" && s.contactEmail) ||
@@ -196,7 +300,7 @@ export function normalizeBackendShop(raw: unknown): Shop {
     rating: typeof s.rating === "number" ? s.rating : undefined,
     totalReviews:
       typeof s.total_reviews === "number" ? s.total_reviews : undefined,
-    status: (typeof s.status === "string" ? s.status : "ACTIVE") as ShopStatus,
+    status,
     createdAt:
       (typeof s.created_at === "string" && s.created_at) ||
       (typeof s.createdAt === "string" && s.createdAt) ||
