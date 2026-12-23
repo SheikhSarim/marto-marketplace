@@ -235,6 +235,19 @@ export const ENDPOINTS = {
     available: true,
     description: "Get active product category details",
   },
+  // Public Shops & Storefronts
+  PUBLIC_SHOPS: {
+    method: "GET",
+    path: "/shops",
+    available: true,
+    description: "Public verified marketplace storefront directory",
+  },
+  PUBLIC_SHOP_DETAIL: {
+    method: "GET",
+    path: "/shops/:shopId",
+    available: true,
+    description: "Public storefront details and metadata",
+  },
   PUBLIC_SHOP_COLLECTIONS: {
     method: "GET",
     path: "/shops/:shopId/product-categories",
@@ -492,6 +505,7 @@ export const ENDPOINTS = {
     available: true,
     description: "Feature or unfeature a public storefront",
   },
+
   // Admin Products
   ADMIN_PRODUCTS: {
     method: "GET",
@@ -603,18 +617,19 @@ export const ENDPOINTS = {
     description:
       "Replace global product tag assignments for a platform category",
   },
-  // Platform Settings
+
+  // Platform Settings & Platform Fee Ledger
   PLATFORM_SETTINGS: {
     method: "GET",
-    path: "admin/platform-settings",
+    path: "/admin/platform-settings",
     available: true,
-    description: "Retrieve current marketplace platform settings and fixed fee",
+    description: "Get platform settings (Super Admin only)",
   },
   PLATFORM_SETTINGS_UPDATE_FEE: {
     method: "PATCH",
     path: "/admin/platform-settings/platform-fee",
     available: true,
-    description: "Update fixed marketplace platform fee in PKR",
+    description: "Update platform fee in PKR (Super Admin only)",
   },
   PLATFORM_FEES: {
     method: "GET",
@@ -627,6 +642,26 @@ export const ENDPOINTS = {
     path: "/platform-fees/:id",
     available: true,
     description: "Get platform fee transaction details",
+  },
+
+  // Payment Configuration (Admin & Public)
+  ADMIN_PAYMENT_CONFIG_GET: {
+    method: "GET",
+    path: "/admin/payment-config",
+    available: true,
+    description: "Get global payment configuration (Super Admin only)",
+  },
+  ADMIN_PAYMENT_CONFIG_UPDATE: {
+    method: "PATCH",
+    path: "/admin/payment-config",
+    available: true,
+    description: "Update global payment configuration (Super Admin only)",
+  },
+  PUBLIC_PAYMENT_CONFIG: {
+    method: "GET",
+    path: "/payment-config",
+    available: true,
+    description: "Get publicly enabled payment methods for checkout",
   },
 
   // Admin Shipping Companies
@@ -685,23 +720,74 @@ export const ENDPOINTS = {
     available: true,
     description: "Remove shipping company logo",
   },
+
+  // Public Shipping Companies
+  PUBLIC_SHIPPING_COMPANIES: {
+    method: "GET",
+    path: "/shipping-companies",
+    available: true,
+    description:
+      "Get all publicly enabled shipping companies and their delivery charges",
+  },
+  PUBLIC_SHIPPING_COMPANY_DEFAULT: {
+    method: "GET",
+    path: "/shipping-companies/default",
+    available: true,
+    description: "Get active default platform shipping company for checkout",
+  },
+
+  // Hybrid Cart (Authenticated CUSTOMER only)
+  CART_GET: {
+    method: "GET",
+    path: "/cart",
+    available: true,
+    description:
+      "Get authenticated customer cart with authoritative pricing and validation",
+  },
+  CART_CLEAR: {
+    method: "DELETE",
+    path: "/cart",
+    available: true,
+    description: "Clear authenticated customer cart",
+  },
+  CART_ADD_ITEM: {
+    method: "POST",
+    path: "/cart/items",
+    available: true,
+    description: "Add product item to authenticated customer cart",
+  },
+  CART_UPDATE_ITEM: {
+    method: "PATCH",
+    path: "/cart/items/:itemId",
+    available: true,
+    description: "Update cart item quantity for authenticated customer",
+  },
+  CART_REMOVE_ITEM: {
+    method: "DELETE",
+    path: "/cart/items/:itemId",
+    available: true,
+    description: "Remove cart item for authenticated customer",
+  },
+  CART_SYNC: {
+    method: "POST",
+    path: "/cart/sync",
+    available: true,
+    description:
+      "Idempotently merge guest cart items into customer cart on login",
+  },
+
+  // Checkout Preview (Authenticated CUSTOMER only; no order creation)
+  CHECKOUT_PREVIEW: {
+    method: "POST",
+    path: "/checkout/preview",
+    available: true,
+    description:
+      "Calculate authoritative checkout totals breakdown without creating an order",
+  },
+
   // =========================================================================
   // NOT YET IN OPENAPI SPECIFICATION (available: false -> <FeatureUnavailable />)
   // =========================================================================
-  // Public Shops & Storefronts
-  PUBLIC_SHOPS: {
-    method: "GET",
-    path: "/shops",
-    available: true,
-    description: "Public verified marketplace storefront directory",
-  },
-  PUBLIC_SHOP_DETAIL: {
-    method: "GET",
-    path: "/shops/:shopId",
-    available: true,
-    description: "Public storefront details and metadata",
-  },
-
   ORDERS_CHECKOUT: {
     method: "POST",
     path: "/orders",
@@ -726,7 +812,6 @@ export const ENDPOINTS = {
     available: false,
     description: "Seller earnings & payout settlement ledger",
   },
-
   ADMIN_ORDERS: {
     method: "GET",
     path: "/admin/orders",
@@ -739,7 +824,6 @@ export const ENDPOINTS = {
     available: false,
     description: "Admin platform GMV, order & fee analytics",
   },
-
   AUDIT_LOGS: {
     method: "GET",
     path: "/admin/audit-logs",

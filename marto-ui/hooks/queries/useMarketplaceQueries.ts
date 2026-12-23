@@ -11,8 +11,15 @@ import { userService } from "@/services/user.service";
 import { authService } from "@/services/auth.service";
 import { addressService } from "@/services/address.service";
 import { productTagService } from "@/services/productTag.service";
+import { shippingCompanyService } from "@/services/shippingCompany.service";
+import { paymentConfigService } from "@/services/paymentConfig.service";
+import { checkoutService } from "@/services/checkout.service";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
+import { ApiError } from "@/lib/api/errors";
 import {
+  ApiResponse,
+  AdminPaymentConfig,
+  AvailablePaymentMethodsResponse,
   CreateAddressDto,
   CreateAdminProductCategoryDto,
   CreateCategoryDto,
@@ -31,6 +38,7 @@ import {
   VerifyEmailChangeDto,
   ChangePasswordDto,
   CustomerAccountStatus,
+  UpdateCustomerStatusDto,
   ProductTag,
   ProductTagStatus,
   CreateProductTagDto,
@@ -38,17 +46,17 @@ import {
   UpdateProductTagDto,
   UpdateCategoryProductTagsDto,
   AdminCategoryQueryParams,
-  AdminModerationProductStatus,
   AdminProductQueryParams,
+  AdminModerationProductStatus,
   UpdatePlatformFeeDto,
   PlatformFeeQueryParams,
+  PublicShopsQueryParams,
   ShippingCompanyQueryParams,
   CreateShippingCompanyDto,
   UpdateShippingCompanyDto,
-  PublicShopsQueryParams,
+  UpdatePaymentConfigDto,
+  CheckoutPreviewDto,
 } from "@/types";
-import { shippingCompanyService } from "@/services/shippingCompany.service";
-import { ApiError } from "@/lib/api-client";
 
 export const queryKeys = {
   publicProducts: (filters?: ProductFilterParams) =>
@@ -65,8 +73,8 @@ export const queryKeys = {
   publicShopCollections: (shopId: string) =>
     ["publicShopCollections", shopId] as const,
   activeShopCategories: ["activeShopCategories"] as const,
-  myShopImageVersion: ["myShopImageVersion"] as const,
   myShop: ["myShop"] as const,
+  myShopImageVersion: ["myShopImageVersion"] as const,
   sellerProducts: (shopId: string, params?: Record<string, unknown>) =>
     ["sellerProducts", shopId, params] as const,
   sellerCollections: (shopId: string, params?: Record<string, unknown>) =>
@@ -112,6 +120,10 @@ export const queryKeys = {
     ["adminShippingCompanies", params ?? null] as const,
   adminShippingCompanyDetail: (id: string) =>
     ["adminShippingCompanyDetail", id] as const,
+  adminPaymentConfig: ["adminPaymentConfig"] as const,
+  publicPaymentMethods: ["publicPaymentMethods"] as const,
+  publicShippingCompanies: ["publicShippingCompanies"] as const,
+  defaultShippingCompany: ["defaultShippingCompany"] as const,
 };
 
 // User Profile & Email Change Queries & Mutations (Customer & Seller)
@@ -412,6 +424,7 @@ export function usePublicShopCollections(shopId: string, enabled = true) {
     },
   });
 }
+
 export function useActiveShopCategories() {
   return useQuery({
     queryKey: queryKeys.activeShopCategories,
@@ -442,7 +455,14 @@ export function useUpdateMyShop() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (dto: UpdateShopDto) => shopService.updateMyShop(dto),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.myShop }),
+    onSuccess: (res) => {
+      if (res?.data?.id) {
+        qc.setQueryData(queryKeys.myShop, res);
+      }
+      qc.invalidateQueries({ queryKey: queryKeys.myShop });
+      qc.invalidateQueries({ queryKey: ["publicShopsDirectory"] });
+      qc.invalidateQueries({ queryKey: ["publicShopDetail"] });
+    },
   });
 }
 
@@ -467,7 +487,8 @@ export function useUpdateMyShopImages() {
           const nextCover =
             incoming.cover_image_url ||
             incoming.coverImageUrl ||
-            incoming.cover_image;
+            incoming.cover_image ||
+            incoming.coverImage;
           return {
             ...(prevRes as object),
             ...res,
@@ -506,6 +527,7 @@ export function useUpdateMyShopImages() {
     },
   });
 }
+
 export function useUpdateMyShopStatus() {
   const qc = useQueryClient();
   return useMutation({
@@ -684,6 +706,9 @@ export function useAdminSellerActions() {
     qc.invalidateQueries({ queryKey: ["adminSellers"] });
     qc.invalidateQueries({ queryKey: ["adminSellerDetail"] });
     qc.invalidateQueries({ queryKey: ["adminShops"] });
+    qc.invalidateQueries({ queryKey: ["adminShopDetail"] });
+    qc.invalidateQueries({ queryKey: ["publicShopsDirectory"] });
+    qc.invalidateQueries({ queryKey: ["publicShopDetail"] });
   };
   return {
     approveSeller: useMutation({
@@ -802,25 +827,15 @@ export function useAdminCustomerActions() {
         customerId,
         status,
         reason,
-      }: {
-        customerId: string;
-        status: CustomerAccountStatus;
-        reason?: string;
-      }) =>
-        adminService.updateCustomerStatus(customerId, {
-          status,
-          reason,
-        }),
-
+      }: { customerId: string } & UpdateCustomerStatusDto) =>
+        adminService.updateCustomerStatus(customerId, { status, reason }),
       onSuccess: (_res, vars) => invalidate(vars.customerId),
     }),
-
     updateCustomerAvatar: useMutation({
       mutationFn: ({ customerId, file }: { customerId: string; file: File }) =>
         adminService.updateCustomerAvatar(customerId, file),
       onSuccess: (_res, vars) => invalidate(vars.customerId),
     }),
-
     removeCustomerAvatar: useMutation({
       mutationFn: (customerId: string) =>
         adminService.removeCustomerAvatar(customerId),
@@ -846,7 +861,7 @@ export function useAdminProductDetail(
   enabled = true,
 ) {
   return useQuery({
-    queryKey: queryKeys.adminProductTagDetail(productId || ""),
+    queryKey: queryKeys.adminProductDetail(productId || ""),
     queryFn: () => productService.getAdminProductById(productId!),
     enabled: Boolean(productId) && enabled,
   });
@@ -860,6 +875,7 @@ export function useAdminProductMutations() {
     qc.invalidateQueries({ queryKey: ["publicProducts"] });
     qc.invalidateQueries({ queryKey: queryKeys.publicProduct(productId) });
   };
+
   return {
     updateProductStatus: useMutation({
       mutationFn: ({
@@ -869,16 +885,7 @@ export function useAdminProductMutations() {
         productId: string;
         status: AdminModerationProductStatus;
       }) => productService.updateAdminProductStatus(productId, status),
-      onSuccess: (_res, vars) => {
-        qc.invalidateQueries({ queryKey: ["adminProducts"] });
-        qc.invalidateQueries({
-          queryKey: queryKeys.adminProductTagDetail(vars.productId),
-        });
-        qc.invalidateQueries({ queryKey: ["publicProducts"] });
-        qc.invalidateQueries({
-          queryKey: queryKeys.publicProduct(vars.productId),
-        });
-      },
+      onSuccess: (_res, vars) => invalidateProduct(vars.productId),
     }),
     restoreProduct: useMutation({
       mutationFn: (productId: string) =>
@@ -1111,6 +1118,87 @@ export function usePlatformFeeDetail(id: string | undefined, enabled = true) {
     queryKey: queryKeys.platformFeeDetail(id || ""),
     queryFn: () => adminService.getPlatformFeeById(id!),
     enabled: Boolean(id) && enabled,
+  });
+}
+
+// Payment Configuration (Admin & Public)
+export function useAdminPaymentConfig(enabled = true) {
+  return useQuery<ApiResponse<AdminPaymentConfig>>({
+    queryKey: queryKeys.adminPaymentConfig,
+    queryFn: () => paymentConfigService.getAdminPaymentConfig(),
+    enabled,
+  });
+}
+
+export function useUpdateAdminPaymentConfig() {
+  const qc = useQueryClient();
+  return useMutation<
+    ApiResponse<AdminPaymentConfig>,
+    Error,
+    UpdatePaymentConfigDto
+  >({
+    mutationFn: (dto: UpdatePaymentConfigDto) =>
+      paymentConfigService.updateAdminPaymentConfig(dto),
+    onSuccess: (res) => {
+      if (res?.data) {
+        qc.setQueryData<ApiResponse<AdminPaymentConfig>>(
+          queryKeys.adminPaymentConfig,
+          res,
+        );
+      }
+      qc.invalidateQueries({ queryKey: queryKeys.adminPaymentConfig });
+      qc.invalidateQueries({ queryKey: queryKeys.publicPaymentMethods });
+    },
+  });
+}
+
+export function usePublicPaymentMethods(enabled = true) {
+  return useQuery<ApiResponse<AvailablePaymentMethodsResponse>>({
+    queryKey: queryKeys.publicPaymentMethods,
+    queryFn: () => paymentConfigService.getAvailablePaymentMethods(),
+    enabled,
+  });
+}
+
+// Public Shipping Companies (for Checkout Preview)
+export function usePublicShippingCompanies(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.publicShippingCompanies,
+    queryFn: () => shippingCompanyService.getPublicShippingCompanies(),
+    enabled,
+    retry: (failureCount, err) => {
+      if (
+        err instanceof ApiError &&
+        (err.statusCode === 404 || err.statusCode === 400)
+      ) {
+        return false;
+      }
+      return failureCount < 1;
+    },
+  });
+}
+
+export function useDefaultShippingCompany(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.defaultShippingCompany,
+    queryFn: () => shippingCompanyService.getDefaultShippingCompany(),
+    enabled,
+    retry: (failureCount, err) => {
+      if (
+        err instanceof ApiError &&
+        (err.statusCode === 404 || err.statusCode === 400)
+      ) {
+        return false;
+      }
+      return failureCount < 1;
+    },
+  });
+}
+
+export function useCheckoutPreview() {
+  return useMutation({
+    mutationFn: (dto: CheckoutPreviewDto) =>
+      checkoutService.previewCheckout(dto),
   });
 }
 

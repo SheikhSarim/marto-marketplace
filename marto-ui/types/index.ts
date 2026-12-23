@@ -163,6 +163,16 @@ export interface UpdateStorefrontFeaturedDto {
   is_featured: boolean;
 }
 
+export interface ShopShippingOption {
+  id: string;
+  companyName: string;
+  logoUrl?: string | null;
+  sameCityCharge?: number | string | null;
+  nationwideCharge?: number | string | null;
+  isDefault?: boolean;
+  isEnabled?: boolean;
+}
+
 export interface Shop {
   id: string;
   sellerId: string;
@@ -183,6 +193,8 @@ export interface Shop {
   custom_category_name?: string;
   is_featured?: boolean;
   productCount?: number;
+  products?: Product[];
+  shipping_options?: ShopShippingOption[];
   address: string;
   city: string;
   contactEmail: string;
@@ -231,7 +243,7 @@ export interface Seller {
     name: string;
     email: string;
     phone?: string | null;
-    is_email_verified?: boolean;
+    email_verified?: boolean;
   };
   shops?: Array<{
     id: string;
@@ -298,14 +310,6 @@ export interface Product {
   sellerName?: string;
   sellerBusinessName?: string;
   sellerEmail?: string;
-  seller?: {
-    id: string;
-    name: string | null;
-    email: string | null;
-    business_name: string;
-    business_email: string;
-    business_phone: string;
-  } | null;
   shopId: string;
   shopName?: string;
   shopCity?: string;
@@ -341,12 +345,12 @@ export interface Product {
   is_prepaid_only?: boolean;
   sold_count?: number;
   status: ProductStatus;
-  availability?: ProductAvailability;
-  rating?: number;
-  reviewsCount?: number;
   removed_by?: "SELLER" | "ADMIN" | null;
   removed_at?: string | null;
   disabled_by?: "SELLER" | "ADMIN" | string | null;
+  availability?: ProductAvailability;
+  rating?: number;
+  reviewsCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -407,17 +411,6 @@ export interface UpdatePlatformFeeDto {
   platformFee: number;
 }
 
-// export interface PlatformSettings {
-//   platformName: string;
-//   currency: string;
-//   platformFeePerOrder: number;
-//   sellerApprovalRequired: boolean;
-//   multiSellerCartEnabled: boolean;
-//   codEnabled: boolean;
-//   onlinePaymentEnabled: boolean;
-//   supportEmail: string;
-//   supportPhone: string;
-// }
 export type PlatformFeeStatus = "PENDING" | "COLLECTED" | "SETTLED" | "WAIVED";
 
 export interface PlatformFeeSellerRelation {
@@ -537,6 +530,180 @@ export interface CartItem {
   };
   sellerId: string;
   quantity: number;
+}
+
+export interface GuestCartItemRecord {
+  productId: string;
+  quantity: number;
+}
+
+export interface GuestCartStoragePayload {
+  items: GuestCartItemRecord[];
+}
+
+export interface CartValidationIssue {
+  code?: string;
+  message: string;
+  productId?: string;
+  itemId?: string;
+  shopId?: string;
+  field?: string;
+  severity?: "ERROR" | "WARNING" | string;
+}
+
+export interface CartValidation {
+  isValid: boolean;
+  issues: CartValidationIssue[];
+}
+
+export type CartValidationState = CartValidation;
+
+export interface PublicShippingCompany {
+  id: string;
+  companyName: string;
+  logoUrl: string | null;
+  sameCityCharge: number;
+  nationwideCharge: number;
+  isDefault: boolean;
+}
+
+export interface HybridCartItem {
+  /** Backend cart item UUID when authenticated; productId when guest */
+  id: string;
+  productId: string;
+  quantity: number;
+  productName: string;
+  productSlug?: string;
+  productImage?: string | null;
+  effectivePrice: number | null;
+  originalPrice?: number;
+  lineTotal: number | null;
+  stock?: number | null;
+  availability?: ProductAvailability | string;
+  isAvailable: boolean;
+  isValid: boolean;
+  shopId: string;
+  shopName: string;
+  shopCity?: string;
+  shopLogo?: string | null;
+  shopStatus?: string;
+  sellerId?: string;
+  isPrepaidOnly?: boolean;
+  product?: Product | null;
+  issues: CartValidationIssue[];
+}
+
+export interface CartShopGroup {
+  shopId: string;
+  shopName: string;
+  shopLogo?: string | null;
+  shopCity?: string;
+  sellerId?: string;
+  items: HybridCartItem[];
+  subtotal: number;
+}
+
+export interface CartStatePayload {
+  id?: string;
+  status?: string;
+  items: HybridCartItem[];
+  shopGroups: CartShopGroup[];
+  subtotal: number;
+  itemsCount: number;
+  validation: CartValidation;
+  currency: string;
+  updatedAt?: string;
+}
+
+export interface AddCartItemDto {
+  productId: string;
+  quantity: number;
+}
+
+export interface UpdateCartItemDto {
+  quantity: number;
+}
+
+export interface SyncCartDto {
+  syncId: string;
+  items: GuestCartItemRecord[];
+}
+
+export interface CheckoutPreviewDto {
+  addressId: string;
+  shippingCompanyId: string;
+  paymentMethod: PaymentMethod | string;
+}
+
+export interface CheckoutCustomerInfo {
+  customerId: string;
+  userId: string;
+}
+
+export interface CheckoutDeliveryAddress {
+  id: string;
+  fullName: string;
+  phone: string;
+  addressLine: string;
+  city: string;
+  postalCode: string | null;
+}
+
+export interface CheckoutPreviewShopShipping {
+  shopId: string;
+  shopName: string;
+  originCity: string;
+  deliveryFee: number;
+}
+
+export interface CheckoutShippingInfo {
+  companyId: string;
+  companyName: string;
+  shops: CheckoutPreviewShopShipping[];
+  totalDeliveryFee: number;
+}
+
+export interface CheckoutPaymentInfo {
+  method: PaymentMethod | string;
+  status: string;
+  mode: "DEMO" | null;
+}
+
+export interface CheckoutPreviewItem {
+  cartItemId: string;
+  productId: string;
+  productName: string;
+  shopId: string;
+  shopName: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface CheckoutSummaryInfo {
+  subtotal: number;
+  deliveryFee: number;
+  platformFee: number;
+  total: number;
+}
+
+export interface CheckoutPreviewResponse {
+  message: string;
+  currency: string;
+  customer: CheckoutCustomerInfo | null;
+  deliveryAddress: CheckoutDeliveryAddress | null;
+  shipping: CheckoutShippingInfo | null;
+  payment: CheckoutPaymentInfo | null;
+  items: CheckoutPreviewItem[];
+  summary: CheckoutSummaryInfo;
+  subtotal: number;
+  deliveryFee: number;
+  platformFee: number;
+  total: number;
+  shopBreakdown: CheckoutPreviewShopShipping[];
+  orderCreated: boolean;
+  issues: CartValidationIssue[];
+  isValid: boolean;
 }
 
 export interface PaginationMeta {
@@ -881,4 +1048,35 @@ export interface UpdateProductTagStatusDto {
 
 export interface UpdateCategoryProductTagsDto {
   tagIds: string[];
+}
+
+export interface AdminPaymentConfig {
+  codEnabled: boolean;
+  onlinePaymentEnabled: boolean;
+  dummyPaymentModeEnabled: boolean;
+  updatedAt?: string;
+}
+
+export interface UpdatePaymentConfigDto {
+  codEnabled?: boolean;
+  onlinePaymentEnabled?: boolean;
+  dummyPaymentModeEnabled?: boolean;
+}
+
+export interface PaymentMethodConfig {
+  method: "COD" | "ONLINE";
+  mode?: "DEMO" | null;
+}
+
+export interface AvailablePaymentMethodsResponse {
+  paymentMethods: PaymentMethodConfig[];
+}
+
+export interface AvailablePaymentMethod {
+  method: "COD" | "ONLINE";
+  mode?: "DEMO" | null;
+}
+
+export interface PublicPaymentConfig {
+  paymentMethods: PaymentMethodConfig[];
 }

@@ -4,6 +4,7 @@ import {
   ApiResponse,
   CreateShippingCompanyDto,
   PaginationMeta,
+  PublicShippingCompany,
   ShippingCompany,
   ShippingCompanyQueryParams,
   UpdateShippingCompanyDto,
@@ -159,7 +160,69 @@ function wrapSingleResponse(
   };
 }
 
+function normalizePublicShippingCompany(raw: unknown): PublicShippingCompany {
+  const rec = asRecord(raw);
+  const logoUrl =
+    typeof rec.logoUrl === "string" && rec.logoUrl.trim()
+      ? rec.logoUrl.trim()
+      : typeof rec.logo_url === "string" && rec.logo_url.trim()
+        ? rec.logo_url.trim()
+        : null;
+
+  const sameCityNum = Number(rec.sameCityCharge ?? rec.same_city_charge ?? 0);
+  const nationwideNum = Number(
+    rec.nationwideCharge ?? rec.nationwide_charge ?? 0,
+  );
+
+  return {
+    id: String(rec.id || ""),
+    companyName:
+      (typeof rec.companyName === "string" && rec.companyName) ||
+      (typeof rec.company_name === "string" && rec.company_name) ||
+      (typeof rec.name === "string" && rec.name) ||
+      "",
+    logoUrl,
+    sameCityCharge: Number.isFinite(sameCityNum) ? sameCityNum : 0,
+    nationwideCharge: Number.isFinite(nationwideNum) ? nationwideNum : 0,
+    isDefault: Boolean(rec.isDefault ?? rec.is_default ?? false),
+  };
+}
+
 export const shippingCompanyService = {
+  async getPublicShippingCompanies(): Promise<
+    ApiResponse<PublicShippingCompany[]>
+  > {
+    const res = await apiClient.get<ApiResponse<unknown[]> | unknown[]>(
+      ENDPOINTS.PUBLIC_SHIPPING_COMPANIES.path,
+      { skipAuth: true, skipRefreshRetry: true },
+    );
+    const rec = asRecord(res);
+    const rawItems = Array.isArray(res) ? res : extractItems(res);
+    return {
+      success: typeof rec.success === "boolean" ? rec.success : true,
+      statusCode: typeof rec.statusCode === "number" ? rec.statusCode : 200,
+      message:
+        typeof rec.message === "string" && rec.message.trim()
+          ? rec.message.trim()
+          : "Enabled shipping companies retrieved successfully.",
+      data: rawItems
+        .map(normalizePublicShippingCompany)
+        .filter((company) => Boolean(company.id)),
+      timestamp: typeof rec.timestamp === "string" ? rec.timestamp : undefined,
+    };
+  },
+
+  async getDefaultShippingCompany(): Promise<ApiResponse<ShippingCompany>> {
+    const res = await apiClient.get<ApiResponse<unknown> | unknown>(
+      ENDPOINTS.PUBLIC_SHIPPING_COMPANY_DEFAULT.path,
+      { skipAuth: true, skipRefreshRetry: true },
+    );
+    return wrapSingleResponse(
+      res,
+      "Default shipping company retrieved successfully.",
+    );
+  },
+
   async getAdminShippingCompanies(
     params: ShippingCompanyQueryParams = {},
   ): Promise<ApiResponse<ShippingCompany[]>> {
