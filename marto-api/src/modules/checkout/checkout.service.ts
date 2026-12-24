@@ -211,7 +211,18 @@ export class CheckoutService {
     if (!cart || !cart.items?.length) {
       throw new BadRequestException('Your cart is empty');
     }
+    // Prevent COD when cart contains any prepaid-only product.
+    const prepaidOnlyItems = cart.items.filter(
+      (cartItem) => cartItem.product?.is_prepaid_only === true,
+    );
 
+    if (dto.paymentMethod === 'COD' && prepaidOnlyItems.length > 0) {
+      throw new BadRequestException({
+        message:
+          'Cash on Delivery is not available because your cart contains prepaid-only product(s). Please select Online Payment.',
+        productIds: prepaidOnlyItems.map((item) => item.product!.id),
+      });
+    }
     // Verify selected shipping company is enabled and not soft-deleted.
     const shippingCompany = await this.shippingCompanyRepository.findOne({
       where: {
