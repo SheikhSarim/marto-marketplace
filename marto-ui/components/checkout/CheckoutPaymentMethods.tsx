@@ -8,6 +8,7 @@ import {
   RefreshCw,
   CheckCircle2,
   FlaskConical,
+  Lock,
 } from 'lucide-react';
 import { usePublicPaymentMethods } from '@/hooks/queries/useMarketplaceQueries';
 import { PaymentMethodConfig } from '@/types';
@@ -17,6 +18,8 @@ import { Button } from '@/components/ui/button';
 export interface CheckoutPaymentMethodsProps {
   selectedMethod: string | null;
   onSelectMethod: (method: string) => void;
+  hasPrepaidOnlyItems?: boolean;
+  prepaidOnlyProductNames?: string[];
 }
 
 function getMethodCopy(item: PaymentMethodConfig): {
@@ -51,6 +54,8 @@ function getMethodCopy(item: PaymentMethodConfig): {
 export function CheckoutPaymentMethods({
   selectedMethod,
   onSelectMethod,
+  hasPrepaidOnlyItems = false,
+  prepaidOnlyProductNames = [],
 }: CheckoutPaymentMethodsProps) {
   const {
     data: res,
@@ -61,10 +66,18 @@ export function CheckoutPaymentMethods({
   } = usePublicPaymentMethods();
 
   const methods = res?.data?.paymentMethods ?? [];
+  const hasOnlineAvailable = methods.some((m) => m.method === 'ONLINE');
+  const eligibleMethods = hasPrepaidOnlyItems
+    ? methods.filter((m) => m.method !== 'COD')
+    : methods;
   const effectiveSelected =
-    selectedMethod && methods.some((m) => m.method === selectedMethod)
+    selectedMethod && eligibleMethods.some((m) => m.method === selectedMethod)
       ? selectedMethod
-      : methods[0]?.method ?? null;
+      : eligibleMethods[0]?.method ?? null;
+
+  const uniqueNames = Array.from(
+    new Set(prepaidOnlyProductNames.map((n) => n.trim()).filter(Boolean))
+  );
 
   return (
     <section
@@ -126,63 +139,129 @@ export function CheckoutPaymentMethods({
           </p>
         </div>
       ) : (
-        <div role="radiogroup" aria-label="Available payment methods" className="space-y-3">
-          {methods.map((item) => {
-            const copy = getMethodCopy(item);
-            const isSelected = effectiveSelected === item.method;
-            const isDemoOnline = item.method === 'ONLINE' && item.mode === 'DEMO';
+        <div className="space-y-3">
+          {hasPrepaidOnlyItems && !hasOnlineAvailable && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50/80 p-4 flex items-start gap-2.5 text-xs text-rose-900"
+            >
+              <AlertCircle className="w-4 h-4 text-status-danger shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold">No eligible payment method available</p>
+                <p className="text-rose-800 leading-relaxed">
+                  Your cart contains prepaid-only product(s), so Cash on Delivery is unavailable. Online Payment is currently disabled by the marketplace. Please remove the prepaid-only item(s) from your bag or try again later.
+                </p>
+              </div>
+            </div>
+          )}
 
-            return (
-              <button
-                key={`${item.method}-${item.mode ?? 'LIVE'}`}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                onClick={() => onSelectMethod(item.method)}
-                className={`w-full text-left rounded-xl border p-4 transition-all cursor-pointer flex items-start justify-between gap-4 ${
-                  isSelected
-                    ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                    : 'border-border-slate bg-surface-page/50 hover:border-primary/40 hover:bg-surface-page'
-                }`}
-              >
-                <div className="flex items-start gap-3 min-w-0">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      isSelected
-                        ? 'bg-primary text-on-primary'
-                        : 'bg-surface-container-low text-text-muted'
-                    }`}
-                  >
-                    {copy.icon}
-                  </div>
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-on-surface">
-                        {copy.title}
-                      </span>
-                      {isDemoOnline && (
-                        <Badge variant="warning" size="sm" className="inline-flex items-center gap-1">
-                          <FlaskConical className="w-3 h-3" />
-                          <span>DEMO</span>
-                        </Badge>
+          <div role="radiogroup" aria-label="Available payment methods" className="space-y-3">
+            {methods.map((item) => {
+              const copy = getMethodCopy(item);
+              const isCodBlocked = item.method === 'COD' && hasPrepaidOnlyItems;
+              const isSelected = !isCodBlocked && effectiveSelected === item.method;
+              const isDemoOnline = item.method === 'ONLINE' && item.mode === 'DEMO';
+
+              return (
+                <button
+                  key={`${item.method}-${item.mode ?? 'LIVE'}`}
+                  type="button"
+                  role="radio"
+                  disabled={isCodBlocked}
+                  aria-disabled={isCodBlocked ? 'true' : undefined}
+                  aria-checked={isSelected}
+                  onClick={() => {
+                    if (isCodBlocked) return;
+                    onSelectMethod(item.method);
+                  }}
+                  className={`w-full text-left rounded-xl border p-4 transition-all flex items-start justify-between gap-4 ${
+                    isCodBlocked
+                      ? 'border-border-slate bg-surface-container-low/70 opacity-75 cursor-not-allowed'
+                      : isSelected
+                      ? 'border-primary bg-primary/5 ring-1 ring-primary/30 cursor-pointer'
+                      : 'border-border-slate bg-surface-page/50 hover:border-primary/40 hover:bg-surface-page cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                        isCodBlocked
+                          ? 'bg-surface-container text-text-subtle'
+                          : isSelected
+                          ? 'bg-primary text-on-primary'
+                          : 'bg-surface-container-low text-text-muted'
+                      }`}
+                    >
+                      {copy.icon}
+                    </div>
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`text-sm font-semibold ${
+                            isCodBlocked ? 'text-text-muted' : 'text-on-surface'
+                          }`}
+                        >
+                          {copy.title}
+                        </span>
+                        {isCodBlocked && (
+                          <Badge
+                            variant="warning"
+                            size="sm"
+                            className="inline-flex items-center gap-1"
+                          >
+                            <Lock className="w-3 h-3" />
+                            <span>Unavailable</span>
+                          </Badge>
+                        )}
+                        {isDemoOnline && (
+                          <Badge
+                            variant="warning"
+                            size="sm"
+                            className="inline-flex items-center gap-1"
+                          >
+                            <FlaskConical className="w-3 h-3" />
+                            <span>DEMO</span>
+                          </Badge>
+                        )}
+                      </div>
+
+                      {isCodBlocked ? (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-2 text-xs text-amber-950 space-y-1">
+                          <p className="font-medium leading-relaxed">
+                            Unavailable — your cart contains prepaid-only product(s). Please use Online Payment.
+                          </p>
+                          {uniqueNames.length > 0 && (
+                            <p className="text-[11px] text-amber-900/85 leading-snug">
+                              Affected item{uniqueNames.length === 1 ? '' : 's'}:{' '}
+                              <span className="font-semibold">
+                                {uniqueNames.join(', ')}
+                              </span>
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-text-muted leading-relaxed">
+                          {copy.description}
+                        </p>
                       )}
                     </div>
-                    <p className="text-xs text-text-muted leading-relaxed">
-                      {copy.description}
-                    </p>
                   </div>
-                </div>
 
-                <div className="shrink-0 mt-1">
-                  {isSelected ? (
-                    <CheckCircle2 className="w-5 h-5 text-primary" />
-                  ) : (
-                    <span className="block w-5 h-5 rounded-full border-2 border-slate-300" />
-                  )}
-                </div>
-              </button>
-            );
-          })}
+                  <div className="shrink-0 mt-1">
+                    {isCodBlocked ? (
+                      <span className="w-5 h-5 rounded-full border border-border-slate-strong bg-surface-container flex items-center justify-center text-text-subtle">
+                        <Lock className="w-3 h-3" />
+                      </span>
+                    ) : isSelected ? (
+                      <CheckCircle2 className="w-5 h-5 text-primary" />
+                    ) : (
+                      <span className="block w-5 h-5 rounded-full border-2 border-slate-300" />
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </section>

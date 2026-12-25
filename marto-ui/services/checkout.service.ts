@@ -254,12 +254,58 @@ export interface FriendlyCheckoutError {
   message: string;
   isAuthExpired: boolean;
   isEmptyCart: boolean;
+  isPrepaidCodRestriction: boolean;
+  prepaidProductIds: string[];
+}
+
+function extractPrepaidProductIds(rawData: unknown): string[] {
+  const seen = new Set<string>();
+
+  const collectFrom = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const rec = asRecord(node);
+    const list = rec.productIds ?? rec.product_ids;
+    if (Array.isArray(list)) {
+      for (const entry of list) {
+        if (typeof entry === "string" && entry.trim()) {
+          seen.add(entry.trim());
+        }
+      }
+    }
+    if (rec.data && typeof rec.data === "object") collectFrom(rec.data);
+    if (rec.details && typeof rec.details === "object")
+      collectFrom(rec.details);
+    if (rec.error && typeof rec.error === "object") collectFrom(rec.error);
+  };
+
+  collectFrom(rawData);
+  return Array.from(seen);
+}
+
+function isPrepaidCodMessage(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("prepaid-only") ||
+    lower.includes("prepaid only") ||
+    lower.includes("cash on delivery is not available") ||
+    (lower.includes("prepaid") &&
+      (lower.includes("cod") || lower.includes("cash on delivery")))
+  );
 }
 
 export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
   if (err instanceof ApiError) {
     const rawMsg = err.message || "";
     const lower = rawMsg.toLowerCase();
+    const dataRec = asRecord(err.data);
+    const nestedMsg =
+      typeof dataRec.message === "string"
+        ? dataRec.message
+        : Array.isArray(dataRec.message)
+          ? dataRec.message.filter((m) => typeof m === "string").join(" ")
+          : "";
+    const combinedMsg = `${rawMsg} ${nestedMsg}`.trim();
+    const prepaidProductIds = extractPrepaidProductIds(err.data);
 
     if (err.statusCode === 401) {
       return {
@@ -268,6 +314,8 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
           "Your session has expired. Please sign in again to refresh your checkout preview.",
         isAuthExpired: true,
         isEmptyCart: false,
+        isPrepaidCodRestriction: false,
+        prepaidProductIds: [],
       };
     }
 
@@ -279,6 +327,8 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
             "The selected delivery address does not belong to your account. Please choose another address.",
           isAuthExpired: false,
           isEmptyCart: false,
+          isPrepaidCodRestriction: false,
+          prepaidProductIds: [],
         };
       }
       return {
@@ -287,6 +337,21 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
           rawMsg || "Checkout preview is available for customer accounts only.",
         isAuthExpired: false,
         isEmptyCart: false,
+        isPrepaidCodRestriction: false,
+        prepaidProductIds: [],
+      };
+    }
+
+    if (isPrepaidCodMessage(combinedMsg)) {
+      return {
+        title: "Payment Method Unavailable",
+        message:
+          rawMsg ||
+          "Cash on Delivery is not available because your cart contains prepaid-only product(s). Please select Online Payment.",
+        isAuthExpired: false,
+        isEmptyCart: false,
+        isPrepaidCodRestriction: true,
+        prepaidProductIds,
       };
     }
 
@@ -297,6 +362,8 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
           "Add at least one product to your cart before previewing checkout totals.",
         isAuthExpired: false,
         isEmptyCart: true,
+        isPrepaidCodRestriction: false,
+        prepaidProductIds: [],
       };
     }
 
@@ -312,6 +379,8 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
           "One or more items in your cart exceed available stock. Please update your bag.",
         isAuthExpired: false,
         isEmptyCart: false,
+        isPrepaidCodRestriction: false,
+        prepaidProductIds: [],
       };
     }
 
@@ -327,6 +396,8 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
           "A shop or seller in your cart is currently inactive or unavailable.",
         isAuthExpired: false,
         isEmptyCart: false,
+        isPrepaidCodRestriction: false,
+        prepaidProductIds: [],
       };
     }
 
@@ -338,6 +409,8 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
           "A product category in your cart is currently disabled. Remove the affected item to continue.",
         isAuthExpired: false,
         isEmptyCart: false,
+        isPrepaidCodRestriction: false,
+        prepaidProductIds: [],
       };
     }
 
@@ -349,6 +422,8 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
           "Please select a valid delivery address saved to your account.",
         isAuthExpired: false,
         isEmptyCart: false,
+        isPrepaidCodRestriction: false,
+        prepaidProductIds: [],
       };
     }
 
@@ -364,6 +439,8 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
           "The selected shipping company is currently unavailable. Please choose another carrier.",
         isAuthExpired: false,
         isEmptyCart: false,
+        isPrepaidCodRestriction: false,
+        prepaidProductIds: [],
       };
     }
 
@@ -379,6 +456,8 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
           "The selected payment method is not currently enabled for this checkout.",
         isAuthExpired: false,
         isEmptyCart: false,
+        isPrepaidCodRestriction: false,
+        prepaidProductIds: [],
       };
     }
 
@@ -389,6 +468,8 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
         "Something went wrong while validating your checkout details.",
       isAuthExpired: false,
       isEmptyCart: false,
+      isPrepaidCodRestriction: false,
+      prepaidProductIds: [],
     };
   }
 
@@ -396,11 +477,16 @@ export function formatCheckoutError(err: unknown): FriendlyCheckoutError {
     err instanceof Error
       ? err.message
       : "Unable to calculate checkout preview.";
+  const isPrepaidFallback = isPrepaidCodMessage(fallbackMsg);
   return {
-    title: "Checkout Preview Error",
+    title: isPrepaidFallback
+      ? "Payment Method Unavailable"
+      : "Checkout Preview Error",
     message: fallbackMsg,
     isAuthExpired: false,
     isEmptyCart: false,
+    isPrepaidCodRestriction: isPrepaidFallback,
+    prepaidProductIds: [],
   };
 }
 

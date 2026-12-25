@@ -47,6 +47,9 @@ import {
   PublicShippingCompany,
 } from "@/types";
 
+const DEFAULT_PREPAID_COD_ERROR_MESSAGE =
+  "Cash on Delivery is not available because your cart contains prepaid-only product(s). Please select Online Payment.";
+
 function CheckoutWorkspace() {
   const {
     items,
@@ -126,7 +129,73 @@ function CheckoutWorkspace() {
     useState<CheckoutPreviewResponse | null>(null);
   const [previewError, setPreviewError] =
     useState<FriendlyCheckoutError | null>(null);
+  // Fallback flag populated only when backend rejects COD for prepaid-only items
+  const [backendPrepaidRestriction, setBackendPrepaidRestriction] = useState<{
+    productIds: string[];
+    message: string;
+    cartSignature: string;
+  } | null>(null);
+
   const lastRequestKeyRef = useRef<string | null>(null);
+  const autoSwitchedSignatureRef = useRef<string | null>(null);
+
+  const cartSignature = useMemo(
+    () =>
+      items
+        .map((i) => `${i.id}:${i.quantity}:${i.effectivePrice ?? "null"}`)
+        .sort()
+        .join("|"),
+    [items],
+  );
+
+  // Reset backend fallback restriction if cart contents change
+  useEffect(() => {
+    setBackendPrepaidRestriction((curr) =>
+      curr && curr.cartSignature !== cartSignature ? null : curr,
+    );
+    if (
+      autoSwitchedSignatureRef.current &&
+      autoSwitchedSignatureRef.current !== cartSignature
+    ) {
+      autoSwitchedSignatureRef.current = null;
+    }
+  }, [cartSignature]);
+
+  const cartHasPrepaidOnly = useMemo(
+    () =>
+      items.some((item) =>
+        Boolean(
+          item.product?.is_prepaid_only ||
+          item.product?.prepaidFlag ||
+          item.isPrepaidOnly,
+        ),
+      ),
+    [items],
+  );
+
+  const activeBackendPrepaid =
+    backendPrepaidRestriction &&
+    backendPrepaidRestriction.cartSignature === cartSignature
+      ? backendPrepaidRestriction
+      : null;
+
+  const hasPrepaidOnlyItems =
+    cartHasPrepaidOnly || Boolean(activeBackendPrepaid);
+
+  const prepaidOnlyProductNames = useMemo(() => {
+    const backendIds = new Set(activeBackendPrepaid?.productIds ?? []);
+    return items
+      .filter(
+        (item) =>
+          Boolean(
+            item.product?.is_prepaid_only ||
+            item.product?.prepaidFlag ||
+            item.isPrepaidOnly,
+          ) || backendIds.has(item.productId),
+      )
+      .map((item) => item.productName)
+      .filter(Boolean);
+  }, [items, activeBackendPrepaid]);
 
   const addresses = addressesData?.addresses ?? [];
   const effectiveAddress: Address | null = useMemo(() => {
@@ -150,31 +219,61 @@ function CheckoutWorkspace() {
   }, [shippingOptions, selectedShippingCompanyId]);
 
   const availableMethods = paymentMethodsRes?.data?.paymentMethods ?? [];
+  const onlineOption = useMemo(
+    () => availableMethods.find((m) => m.method === "ONLINE") ?? null,
+    [availableMethods],
+  );
+  const eligibleMethods = useMemo(
+    () =>
+      hasPrepaidOnlyItems
+        ? availableMethods.filter((m) => m.method !== "COD")
+        : availableMethods,
+    [availableMethods, hasPrepaidOnlyItems],
+  );
+
   const activePaymentOption = useMemo(() => {
     if (selectedPaymentMethod) {
-      const found = availableMethods.find(
+      const found = eligibleMethods.find(
         (m) => m.method === selectedPaymentMethod,
       );
       if (found) return found;
     }
-    return availableMethods[0] ?? null;
-  }, [availableMethods, selectedPaymentMethod]);
+    return eligibleMethods[0] ?? null;
+  }, [eligibleMethods, selectedPaymentMethod]);
+
+  const noEligiblePaymentMethod =
+    !isPaymentLoading &&
+    (availableMethods.length === 0 || (hasPrepaidOnlyItems && !onlineOption));
+
+  // Automatically switch from COD to ONLINE when prepaid-only items exist and ONLINE is enabled
+  useEffect(() => {
+    if (isPaymentLoading) return;
+    if (!hasPrepaidOnlyItems || !onlineOption) return;
+    if (selectedPaymentMethod === "COD" || selectedPaymentMethod === null) {
+      autoSwitchedSignatureRef.current = cartSignature;
+      setSelectedPaymentMethod("ONLINE");
+    }
+  }, [
+    isPaymentLoading,
+    hasPrepaidOnlyItems,
+    onlineOption,
+    selectedPaymentMethod,
+    cartSignature,
+  ]);
+
+  const handleSelectPaymentMethod = (method: string) => {
+    if (hasPrepaidOnlyItems && method === "COD") return;
+    setSelectedPaymentMethod(method);
+  };
 
   const hasValidationErrors = !validation.isValid;
-  const cartSignature = useMemo(
-    () =>
-      items
-        .map((i) => `${i.id}:${i.quantity}:${i.effectivePrice ?? "null"}`)
-        .sort()
-        .join("|"),
-    [items],
-  );
 
   const previewReady = Boolean(
     items.length > 0 &&
     !hasValidationErrors &&
     !isSyncing &&
     !isCartLoading &&
+    !isPaymentLoading &&
     effectiveAddress?.id &&
     effectiveShippingCompany?.id &&
     activePaymentOption?.method,
@@ -189,6 +288,8 @@ function CheckoutWorkspace() {
     shippingCompanyId: string,
     paymentMethod: string,
     requestKey: string,
+    signatureAtRequest: string,
+    canAutoSwitchToOnline: boolean,
   ) => {
     lastRequestKeyRef.current = requestKey;
     setPreviewError(null);
@@ -203,15 +304,54 @@ function CheckoutWorkspace() {
       setPreviewError(null);
     } catch (err) {
       if (lastRequestKeyRef.current !== requestKey) return;
+      const formatted = formatCheckoutError(err);
+
+      if (formatted.isPrepaidCodRestriction) {
+        setPreviewData(null);
+        setBackendPrepaidRestriction({
+          productIds: formatted.prepaidProductIds,
+          message: formatted.message || DEFAULT_PREPAID_COD_ERROR_MESSAGE,
+          cartSignature: signatureAtRequest,
+        });
+
+        // Auto-switch to ONLINE once per cart signature without showing the red COD error banner
+        if (
+          paymentMethod === "COD" &&
+          canAutoSwitchToOnline &&
+          autoSwitchedSignatureRef.current !== signatureAtRequest
+        ) {
+          autoSwitchedSignatureRef.current = signatureAtRequest;
+          setPreviewError(null);
+          setSelectedPaymentMethod("ONLINE");
+          return;
+        }
+
+        // Fallback: ONLINE unavailable or auto-switch already attempted
+        setPreviewError(formatted);
+        return;
+      }
+
       setPreviewData(null);
-      setPreviewError(formatCheckoutError(err));
+      setPreviewError(formatted);
     }
   };
 
   useEffect(() => {
     if (!previewReady || !currentRequestKey) {
       setPreviewData(null);
-      setPreviewError(null);
+      if (hasPrepaidOnlyItems && !isPaymentLoading && !onlineOption) {
+        setPreviewError({
+          title: "Payment Method Unavailable",
+          message:
+            activeBackendPrepaid?.message || DEFAULT_PREPAID_COD_ERROR_MESSAGE,
+          isAuthExpired: false,
+          isEmptyCart: false,
+          isPrepaidCodRestriction: true,
+          prepaidProductIds: activeBackendPrepaid?.productIds ?? [],
+        });
+      } else {
+        setPreviewError(null);
+      }
       lastRequestKeyRef.current = null;
       return;
     }
@@ -222,6 +362,8 @@ function CheckoutWorkspace() {
       effectiveShippingCompany!.id,
       activePaymentOption!.method,
       currentRequestKey,
+      cartSignature,
+      Boolean(onlineOption),
     );
   }, [
     previewReady,
@@ -229,6 +371,11 @@ function CheckoutWorkspace() {
     effectiveAddress,
     effectiveShippingCompany,
     activePaymentOption,
+    cartSignature,
+    onlineOption,
+    hasPrepaidOnlyItems,
+    isPaymentLoading,
+    activeBackendPrepaid,
   ]);
 
   const handleManualRefreshPreview = () => {
@@ -238,6 +385,8 @@ function CheckoutWorkspace() {
       effectiveShippingCompany!.id,
       activePaymentOption!.method,
       currentRequestKey,
+      cartSignature,
+      Boolean(onlineOption),
     );
   };
 
@@ -563,10 +712,12 @@ function CheckoutWorkspace() {
               )}
             </section>
 
-            {/* 3. Enabled Payment Methods */}
+            {/* 3. Enabled Payment Methods (with prepaid-only COD restriction) */}
             <CheckoutPaymentMethods
               selectedMethod={activePaymentOption?.method ?? null}
-              onSelectMethod={setSelectedPaymentMethod}
+              onSelectMethod={handleSelectPaymentMethod}
+              hasPrepaidOnlyItems={hasPrepaidOnlyItems}
+              prepaidOnlyProductNames={prepaidOnlyProductNames}
             />
 
             {/* Preview-only notice */}
@@ -892,7 +1043,7 @@ function CheckoutWorkspace() {
               </div>
             )}
 
-            {/* Preview Error State */}
+            {/* Preview Error State (only shown when Online is unavailable, fallback fails, or non-COD error occurs) */}
             {previewError && (
               <div
                 role="alert"
@@ -905,6 +1056,14 @@ function CheckoutWorkspace() {
                     <p className="text-rose-800 leading-relaxed">
                       {previewError.message}
                     </p>
+                    {previewError.isPrepaidCodRestriction &&
+                      noEligiblePaymentMethod && (
+                        <p className="text-rose-800/90 leading-relaxed pt-0.5">
+                          Online Payment is currently disabled by the
+                          marketplace, so no eligible payment method remains for
+                          this cart.
+                        </p>
+                      )}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
@@ -926,6 +1085,17 @@ function CheckoutWorkspace() {
                         className="h-7 text-xs bg-white"
                       >
                         Browse Products
+                      </Button>
+                    </Link>
+                  ) : previewError.isPrepaidCodRestriction &&
+                    noEligiblePaymentMethod ? (
+                    <Link href="/cart">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs bg-white"
+                      >
+                        Manage Bag Items
                       </Button>
                     </Link>
                   ) : (
@@ -994,6 +1164,7 @@ function CheckoutWorkspace() {
                     </span>
                   </div>
                   {!hasValidationErrors &&
+                    !noEligiblePaymentMethod &&
                     missingRequirements.length > 0 &&
                     !isPaymentLoading && (
                       <p className="text-xs text-text-muted leading-relaxed">
@@ -1011,7 +1182,9 @@ function CheckoutWorkspace() {
               title="Order creation is disabled until POST /api/v1/orders is published by the backend"
               className="w-full rounded-full"
             >
-              Preview Only — Order API Pending
+              {noEligiblePaymentMethod
+                ? "Unavailable — No Eligible Payment Method"
+                : "Preview Only — Order API Pending"}
             </Button>
           </aside>
         </div>

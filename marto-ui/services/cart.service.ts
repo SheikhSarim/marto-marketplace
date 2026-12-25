@@ -534,6 +534,7 @@ function normalizeCartItem(raw: unknown): HybridCartItem | null {
       item.isPrepaidOnly ??
       item.is_prepaid_only ??
       productObj.is_prepaid_only ??
+      productObj.isPrepaidOnly ??
       productObj.prepaidFlag,
     ),
     issues,
